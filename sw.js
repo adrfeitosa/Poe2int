@@ -1,4 +1,4 @@
-const CACHE = "exilio-companion-v3.9";
+const CACHE = "exilio-companion-v3.11";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", e => {

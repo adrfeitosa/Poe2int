@@ -225,6 +225,77 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
 .lite section{background:none;border-width:0 0 1px;border-radius:0;box-shadow:none}
 .lite .slot.on,.lite .asc-card,.lite .act-group{background:none}
 .lite .ring{background:radial-gradient(closest-side,var(--bg) 74%,transparent 76%),conic-gradient(var(--c) calc(var(--v)*1%),#2f2b22 0)}
+
+#opt-nav{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;margin-bottom:4px
+}
+#opt-nav button{
+  padding:6px 4px;font-size:.78rem;min-width:0;min-height:46px;
+  background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--mut)
+}
+#opt-nav button[aria-pressed=true]{background:#e2b65c1a;border-color:var(--gold);color:var(--gold)}
+#opt-nav svg{display:block;margin:0 auto 2px;width:18px;height:18px}
+.view-panel{display:block}
+
+
+.menu-wrap{position:relative}
+#menu-pop{
+  position:fixed;right:12px;top:calc(52px + env(safe-area-inset-top,0));z-index:80;
+  min-width:210px;background:#0d111af7;backdrop-filter:blur(12px);
+  border:1px solid #4a3f28;border-radius:14px;padding:6px;
+  box-shadow:0 16px 40px #000000a6;display:grid;gap:2px
+}
+.menu-pop button{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  background:transparent;border:1px solid transparent;border-radius:10px;
+  min-height:42px;padding:8px 12px;font-size:.92rem;color:var(--ink)
+}
+.menu-pop button:hover{background:#e2b65c18;border-color:#e2b65c44;color:var(--gold)}
+.menu-pop .sep{height:1px;background:#2b3142;margin:4px 6px}
+.menu-pop .danger{color:var(--err)}
+
+.opt-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.opt-tabs button{flex:1;min-width:90px;min-height:38px;font-size:.86rem}
+
+.hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.hub-tile{
+  border:1px solid var(--line);border-radius:12px;padding:10px;background:#111622;
+  display:flex;flex-direction:column;gap:6px;text-align:left
+}
+.hub-tile.on{border-color:#4a6b94;background:linear-gradient(160deg,#162033,#0f1420)}
+.hub-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.hub-ico{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:#1a2234;color:var(--gold)}
+.hub-ico svg{width:20px;height:20px}
+.dot{width:8px;height:8px;border-radius:50%;background:#6b7280;display:inline-block}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.hub-name{font-weight:700;color:var(--ink);font-size:.95rem}
+.hub-sub{font-size:.78rem;color:var(--mut)}
+
+.conn-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#111520
+}
+.conn-meta{min-width:0;flex:1}
+.conn-meta strong{display:block;font-size:.95rem;color:var(--ink)}
+.conn-meta small{display:block;font-size:.78rem;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.sw-toggle{
+  position:relative;width:46px;height:26px;min-height:26px;padding:0;border-radius:999px;
+  background:#2a3040;border:1px solid #444c63;flex:none
+}
+.sw-toggle::after{
+  content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+  background:#d6d0c4;transition:transform .16s
+}
+.sw-toggle[aria-checked="true"]{background:#1f6f54;border-color:var(--ok)}
+.sw-toggle[aria-checked="true"]::after{transform:translateX(20px);background:#fff}
+
+.acc-btn{
+  width:100%;display:flex;justify-content:space-between;align-items:center;
+  background:#121724;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;font-weight:700;color:var(--gold)
+}
+.acc-body{padding:8px 2px 2px}
+
 </style>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
@@ -236,9 +307,20 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
     <h1>Exílio Companion</h1>
     <button type="button" id="flag-btn" aria-label="Alternar idioma" title="Português / English">🇧🇷</button>
     <button type="button" id="led"><i></i><span></span></button>
-    <button type="button" id="cfg" aria-label="Opções">⚙️</button>
+    <div class="menu-wrap">
+      <button type="button" id="cfg" aria-label="Menu" aria-expanded="false">⋮</button>
+      <div id="menu-pop" role="menu" hidden>
+        <button type="button" role="menuitem" data-m="home">🏠 Tela principal</button>
+        <button type="button" role="menuitem" data-m="profile">👤 Conta / Perfil</button>
+        <button type="button" role="menuitem" data-m="options">⚙️ Opções</button>
+        <button type="button" role="menuitem" data-m="connections">🔌 Conexões & DBs</button>
+        <div class="sep"></div>
+        <button type="button" role="menuitem" data-m="exit" class="danger">🚪 Sair</button>
+      </div>
+    </div>
   </header>
 
+  
   <nav id="nav"></nav>
 
   <main id="home">
@@ -309,68 +391,166 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
     </section>
   </div>
 
+  <div id="p-tree" hidden></div>
   <div id="p-prog" hidden></div>
   <div id="p-info" hidden></div>
 
   <div id="p-sys" hidden>
-    <section>
-      <h2>Instalar como App (Sem abrir link)</h2>
-      <p class="mut">Este arquivo funciona 100% offline como aplicativo. No celular:</p>
-      <ul class="mut" style="margin:6px 0 10px;padding-left:20px;font-size:.92rem">
-        <li><b>Android (Chrome):</b> abra o arquivo → menu ⋮ → <b>Adicionar à tela inicial</b>.</li>
-        <li><b>iPhone (Safari):</b> compartilhar → <b>Adicionar à Tela de Início</b>.</li>
-      </ul>
-      <button type="button" id="btn-install" hidden>Instalar App agora</button>
-      <p id="inst-msg" class="msg" role="status"></p>
-    </section>
+    <div class="opt-tabs" id="sys-tabs">
+      <button type="button" data-stab="options" aria-pressed="true">⚙️ Opções</button>
+      <button type="button" data-stab="connections" aria-pressed="false">🔌 Conexões</button>
+      <button type="button" data-stab="profile" aria-pressed="false">👤 Conta</button>
+    </div>
 
-    <section>
-      <h2>Idioma / Language</h2>
-      <div class="row">
-        <button type="button" id="lang-pt">🇧🇷 Português (BR)</button>
-        <button type="button" id="lang-en">🇺🇸 English</button>
+    <div id="stab-options">
+      <section>
+        <h2>Instalar como App (Sem abrir link)</h2>
+        <p class="mut">Este arquivo funciona 100% offline como aplicativo. No celular:</p>
+        <ul class="mut" style="margin:6px 0 10px;padding-left:20px;font-size:.92rem">
+          <li><b>Android (Chrome):</b> abra o arquivo → menu ⋮ → <b>Adicionar à tela inicial</b>.</li>
+          <li><b>iPhone (Safari):</b> compartilhar → <b>Adicionar à Tela de Início</b>.</li>
+        </ul>
+        <button type="button" id="btn-install" hidden>Instalar App agora</button>
+        <p id="inst-msg" class="msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>Idioma / Language</h2>
+        <div class="row">
+          <button type="button" id="lang-pt">🇧🇷 Português (BR)</button>
+          <button type="button" id="lang-en">🇺🇸 English</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Aparência & Seletores</h2>
+        <div class="conn-row">
+          <div class="conn-meta"><strong>Modo Gráfico (HUD)</strong><small>Gradientes, brilho nos slots e anéis</small></div>
+          <button type="button" class="sw-toggle" id="sw-gfx" role="switch" aria-checked="true" aria-label="Modo Gráfico"></button>
+        </div>
+        <div class="conn-row">
+          <div class="conn-meta"><strong>Barra inferior fixa</strong><small>Equipamentos, Gemas, Árvore e Trade</small></div>
+          <button type="button" class="sw-toggle" id="sw-nav" role="switch" aria-checked="true" aria-label="Barra inferior fixa"></button>
+        </div>
+        <div class="conn-row">
+          <div class="conn-meta"><strong>Traduzir itens para PT-BR</strong><small>Converte termos básicos de PoE2</small></div>
+          <button type="button" class="sw-toggle" id="sw-pt" role="switch" aria-checked="true" aria-label="Traduzir itens"></button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button type="button" id="mg" hidden>Modo Gráfico</button>
+          <button type="button" id="ml" hidden>Modo Lite</button>
+        </div>
+        <p id="sync" class="msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>Backup (JSON)</h2>
+        <div class="row">
+          <button type="button" id="btn-export">Exportar JSON</button>
+          <button type="button" id="btn-import">Importar JSON</button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="bkp-msg" class="msg" role="status"></p>
+      </section>
+
+      <button type="button" class="acc-btn" id="acc-restore-btn"><span>Restaurar & Histórico</span><span>▾</span></button>
+      <div class="acc-body" id="acc-restore" hidden>
+        <section>
+          <h2>Restaurar</h2>
+          <div class="row">
+            <button type="button" id="undo">Voltar</button>
+            <button type="button" id="redo">Avançar</button>
+            <button type="button" id="save">Criar ponto</button>
+          </div>
+          <div id="points" style="margin-top:8px"></div>
+        </section>
       </div>
-    </section>
 
-    <section>
-      <h2>Aparência</h2>
-      <div class="row">
-        <button type="button" id="mg">Modo Gráfico</button>
-        <button type="button" id="ml">Modo Lite</button>
+      <button type="button" class="acc-btn" id="acc-ver-btn"><span>Versões (v3.11.0)</span><span>▾</span></button>
+      <div class="acc-body" id="acc-ver" hidden>
+        <section>
+          <h2>Versões</h2>
+          <p><b>v3.11.0</b> · 01/01/2027 (atual)</p>
+          <ul>
+            <li><b>Menu 3 pontinhos (⋮):</b> navegação rápida para Tela principal, Conta/Perfil, Opções, Conexões e Sair.</li>
+            <li><b>Hub de Conexões & DBs:</b> poe.ninja, PoB, JSON e espaço para futuras bases (ex.: poe2db, Maxroll) com seletores individuais.</li>
+            <li><b>Seletores individuais:</b> liga/desliga aparência, tradução e fontes de dados sem bagunçar a tela.</li>
+          </ul>
+        </section>
       </div>
-      <p id="sync" class="msg" role="status"></p>
-    </section>
+    </div>
 
-    <section>
-      <h2>Backup (JSON)</h2>
-      <div class="row">
-        <button type="button" id="btn-export">Exportar JSON</button>
-        <button type="button" id="btn-import">Importar JSON</button>
-        <input id="import-file" type="file" accept=".json,application/json" hidden>
-      </div>
-      <p id="bkp-msg" class="msg" role="status"></p>
-    </section>
+    <div id="stab-connections" hidden>
+      <section>
+        <h2>Hub de Conexões & Bancos de Dados</h2>
+        <div class="hub-grid" id="conn-hub"></div>
+        <div class="row">
+          <button type="button" id="btn-sync-all">Sincronizar ativas</button>
+          <button type="button" id="btn-add-db">+ Adicionar DB</button>
+        </div>
+        <p id="cst" class="msg" role="status"></p>
+      </section>
 
-    <section>
-      <h2>Restaurar</h2>
-      <div class="row">
-        <button type="button" id="undo">Voltar</button>
-        <button type="button" id="redo">Avançar</button>
-        <button type="button" id="save">Criar ponto</button>
-      </div>
-      <div id="points" style="margin-top:8px"></div>
-    </section>
+      <section>
+        <h2>Fontes Ativas (Seletor Individual)</h2>
+        <div id="conn-list"></div>
+      </section>
 
-    <section>
-      <h2>Versões</h2>
-      <p><b>v3.9.0</b> · 01/01/2027 (atual)</p>
-      <ul>
-        <li><b>PWA / App offline:</b> suporte a instalação direta na tela inicial (manifest dinâmico + ícone SVG embutido).</li>
-        <li><b>Imagens sem quebrar:</b> todos os slots, gemas e ascendências usam ícones SVG nativos garantidos (nunca ficam em branco), com suporte automático a <code>iconUrl</code> quando presente no JSON.</li>
-        <li><b>Leitor de JSON flexível:</b> área de arrastar/escolher arquivo <code>.json</code> na aba Sincronizar, compatível com backups do app e exports simples de personagem.</li>
-      </ul>
-    </section>
-  </div>
+      <section>
+        <h2>Importar JSON (Backup ou poe.ninja)</h2>
+        <div class="dropzone" id="json-drop">
+          <strong>Toque para escolher arquivo .JSON</strong><br>
+          <small class="mut">ou arraste o arquivo para esta área</small>
+        </div>
+        <input id="quick-json-file" type="file" accept=".json,application/json" hidden>
+        <p id="jst" class="msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2 id="h-sync">Sincronizar código PoB</h2>
+        <p><a id="ninja-link" href="#" target="_blank" rel="noopener">Abrir o poe.ninja</a></p>
+        <input id="pob" autocomplete="off" placeholder="Cole o código do PoB aqui" style="width:100%">
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="btn-parse-pob">Ler código PoB</button>
+          <button type="button" id="btn-clear-pob">Limpar</button>
+        </div>
+        <p id="fst" class="msg" role="status"></p>
+      </section>
+
+      <section>
+        <h2>Importar recompensas do poe.ninja</h2>
+        <textarea id="ninja-text" rows="2" style="width:100%" placeholder="Cole o texto de recompensas do ninja..."></textarea>
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="btn-parse-ninja">Reconhecer bônus</button>
+        </div>
+        <p id="nst" class="msg" role="status"></p>
+      </section>
+    </div>
+
+    <div id="stab-profile" hidden>
+      <section>
+        <h2>Conta & Perfil</h2>
+        <div class="stack">
+          <div class="field">
+            <label for="prof-name">Nome do personagem</label>
+            <input id="prof-name" placeholder="DriiFeitosa">
+          </div>
+          <div class="field">
+            <label for="prof-url">Link do poe.ninja</label>
+            <input id="prof-url" placeholder="https://poe.ninja/pt-br/poe2/...">
+          </div>
+          <div class="field">
+            <label for="prof-pen">Penalidade de resistências (%)</label>
+            <input id="prof-pen" type="number" min="-100" max="0" step="10" placeholder="0">
+          </div>
+          <div class="row">
+            <button type="button" id="save-profile">Salvar perfil</button>
+          </div>
+        </div>
+        <p id="pst" class="msg" role="status"></p>
+      </section>
+    </div>
+  </div></div>
 </div>
 
 <script>
@@ -575,7 +755,7 @@ const I18N = {
   pt: {
     flag:"🇧🇷", syncOk:"Sincronizado", syncNeed:"Atualizar",
     mSync:"Sincronizar", mProg:"Progresso", mInfo:"Informações", mSys:"Sistema",
-    gear:"Equipamentos", jewels:"Joias", buy:"Comprar", gems:"Gemas",
+    gear:"Equipamentos", jewels:"Joias", buy:"Trade", gems:"Gemas", tree:"Árvore",
     life:"Vida", evasion:"Evasão", readAt:"Lido em",
     emptyHint:"Toque em um espaço para ver o item.",
     noItem:"Nada equipado nesta leitura.",
@@ -599,7 +779,7 @@ const I18N = {
   en: {
     flag:"🇺🇸", syncOk:"Synced", syncNeed:"Update",
     mSync:"Sync", mProg:"Progress", mInfo:"Info", mSys:"System",
-    gear:"Equipment", jewels:"Jewels", buy:"Upgrades", gems:"Gems",
+    gear:"Equipment", jewels:"Jewels", buy:"Trade", gems:"Gems", tree:"Tree",
     life:"Life", evasion:"Evasion", readAt:"Read at",
     emptyHint:"Tap a slot to inspect the item.",
     noItem:"Nothing equipped in this snapshot.",
@@ -824,7 +1004,14 @@ const Store = {
       hist: []
     },
     u: [], r: [], p: [],
-    lite: false, lang: "pt", questTab: "choices", t: 0
+    lite: false, lang: "pt", questTab: "choices", showNav: true, translateItems: true,
+    connections: [
+      { id: "ninja", name: "poe.ninja", kind: "Perfil & Build", url: "", enabled: true, status: "Ativo" },
+      { id: "pob", name: "PoB Code", kind: "Importador XML", url: "", enabled: true, status: "Pronto" },
+      { id: "poe2db", name: "poe2db.net", kind: "Futura DB (Itens)", url: "https://poe2db.tw", enabled: false, status: "Desativado" },
+      { id: "json", name: "Backup JSON", kind: "Local Offline", url: "", enabled: true, status: "Local" }
+    ],
+    t: 0
   },
   load() {
     try {
@@ -916,7 +1103,7 @@ const UI = {
   slotBtn(item, icon, label, style = "") {
     const k = this.list.push([label, item]) - 1;
     const color = item && RARITY_COLOR[item.r] ? RARITY_COLOR[item.r] : "#888";
-    const isPt = (Store.state.lang || "pt") === "pt";
+    const isPt = (Store.state.lang || "pt") === "pt" && Store.state.translateItems !== false;
     const itemName = item ? (isPt ? translatePtText(item.n) : item.n) : "";
     const imgHtml = item && item.iconUrl
       ? `<img src="${esc(item.iconUrl)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:ic('${icon}')}))">`
@@ -932,22 +1119,69 @@ const UI = {
     el.className = "msg " + cls;
   },
 
-  show(v) {
-    this.view = v;
-    $("home").hidden = !!v;
-    $("nav").hidden = false;
-    $("cfg").textContent = v ? "✖" : "⚙️";
-    const menu = [["","wp",t("gear")],["sync","sync",t("mSync")],["prog","flag",t("mProg")],["sys","gear",t("mSys")]];
-    $("nav").innerHTML = menu.map(([k, i, n]) =>
-      `<button type="button" data-v="${k}" aria-pressed="${v === k}">${ic(i)}${esc(n)}</button>`
-    ).join("");
-    ["sync","prog","info","sys"].forEach(k => $("p-" + k).hidden = v !== k);
-    if (v === "sync") {
+  showSysTab(tab) {
+    ["options","connections","profile"].forEach(k => {
+      $("stab-" + k).hidden = k !== tab;
+      const btn = $("sys-tabs").querySelector(`[data-stab="${k}"]`);
+      if (btn) btn.setAttribute("aria-pressed", String(k === tab));
+    });
+    if (tab === "profile") {
       const p = Store.getProfile();
       $("prof-name").value = p.name;
       $("prof-url").value = p.ninjaUrl;
       $("prof-pen").value = p.resPenalty;
     }
+    if (tab === "connections") this.renderConnections();
+  },
+
+  show(v) {
+    this.view = v;
+    const isOpt = ["sync","prog","info","sys"].includes(v);
+    $("nav").hidden = Store.state.showNav === false;
+    $("cfg").setAttribute("aria-expanded", "false");
+    $("menu-pop").hidden = true;
+
+    const botMenu = [
+      ["","wp",t("gear")],
+      ["gems","jewel",t("gems")],
+      ["tree","star",t("tree")],
+      ["buy","shield",t("buy")]
+    ];
+    $("nav").innerHTML = botMenu.map(([k, i, n]) =>
+      `<button type="button" data-v="${k}" aria-pressed="${v === k}">${ic(i)}${esc(n)}</button>`
+    ).join("");
+
+    $("home").hidden = isOpt || v === "tree";
+    $("hero").hidden = v !== "";
+    $("gear").hidden = v !== "";
+    $("gems").hidden = v !== "gems";
+    $("buy").hidden = v !== "buy";
+    $("p-tree").hidden = v !== "tree";
+    ["sync","prog","info","sys"].forEach(k => $("p-" + k).hidden = (v === "sys" ? false : v !== k));
+    if (v !== "sys") $("p-sys").hidden = true;
+
+    if (v === "sys") this.showSysTab(this.sysTab || "options");
+  },
+
+  renderConnections() {
+    const conns = Array.isArray(Store.state.connections) ? Store.state.connections : [];
+    const hub = $("conn-hub");
+    const list = $("conn-list");
+    if (!hub || !list) return;
+    hub.innerHTML = conns.map(c =>
+      `<div class="hub-tile ${c.enabled ? "on" : ""}">` +
+      `<div class="hub-top"><span class="hub-ico">${ic(c.id === "ninja" ? "sync" : c.id === "pob" ? "wp" : c.id === "json" ? "gear" : "star")}</span><span class="dot ${c.enabled ? "on" : ""}"></span></div>` +
+      `<div class="hub-name">${esc(c.name)}</div>` +
+      `<div class="hub-sub">${esc(c.kind)} · ${esc(c.enabled ? "Ativo" : "Off")}</div>` +
+      `</div>`
+    ).join("");
+
+    list.innerHTML = conns.map(c =>
+      `<div class="conn-row">` +
+      `<div class="conn-meta"><strong>${esc(c.name)}</strong><small>${esc(c.kind)}${c.url ? " · " + c.url : ""}</small></div>` +
+      `<button type="button" class="sw-toggle" data-cid="${esc(c.id)}" role="switch" aria-checked="${!!c.enabled}" aria-label="${esc(c.name)}"></button>` +
+      `</div>`
+    ).join("");
   },
 
   renderGems(c) {
@@ -1010,6 +1244,14 @@ const UI = {
       `<section><h2>${esc(t("histTitle"))}</h2>` +
       (hist.slice().reverse().map(x => `<div class="gem">${esc(t("level"))} ${esc(x.nivel)} · ${esc(t("life").toLowerCase())} ${esc(x.vida)} · ${esc(x.data)}</div>`).join("") || `<p class="mut">—</p>`) +
       `</section>`;
+    const prof = Store.getProfile();
+    $("p-tree").innerHTML =
+      `<section><h2>${esc(t("tree"))} & ${esc(t("ascTitle"))}</h2>` +
+      `<div class="tiles">${this.tile("star", c.passivas ?? "–", t("passives"))}${this.tile("flag", c.nivel, t("level"))}</div>` +
+      `<p class="mut" style="margin:10px 0 6px">Os nós detalhados da árvore vêm do código PoB ou do link do poe.ninja.</p>` +
+      `<a href="${esc(prof.ninjaUrl || "#")}" target="_blank" rel="noopener">🌳 ${esc(t("openNinja"))}</a>` +
+      `</section>` +
+      `<section><h2>${esc(t("ascTitle"))}</h2>${ascHtml}</section>`;
   },
 
   render() {
@@ -1025,6 +1267,9 @@ const UI = {
     $("lang-en").setAttribute("aria-pressed", String(Store.state.lang === "en"));
     $("mg").setAttribute("aria-pressed", String(!Store.state.lite));
     $("ml").setAttribute("aria-pressed", String(!!Store.state.lite));
+    if ($("sw-gfx")) $("sw-gfx").setAttribute("aria-checked", String(!Store.state.lite));
+    if ($("sw-nav")) $("sw-nav").setAttribute("aria-checked", String(Store.state.showNav !== false));
+    if ($("sw-pt")) $("sw-pt").setAttribute("aria-checked", String(Store.state.translateItems !== false));
     $("h-gear").textContent = t("gear");
     $("ninja-link").href = prof.ninjaUrl || "#";
     $("ninja-link").textContent = t("openNinja");
@@ -1068,7 +1313,7 @@ const UI = {
       `<h3>${esc(t("jewels"))}</h3><div class="jw">${(c.joias && c.joias.length ? c.joias : [null,null,null,null]).map(j => this.slotBtn(j, "jewel", t("jewels"))).join("")}</div>`;
 
     const s = this.list[this.sel];
-    const isPt = (Store.state.lang || "pt") === "pt";
+    const isPt = (Store.state.lang || "pt") === "pt" && Store.state.translateItems !== false;
     $("det").innerHTML = s
       ? `<strong>${esc(s[0])}</strong><br>${s[1] ? `${esc(isPt ? translatePtText(s[1].n) : s[1].n)} ${s[1].b ? "· " + esc(isPt ? translatePtText(s[1].b) : s[1].b) : ""}<br><small class="mut">${(s[1].m || []).map(m => esc(isPt ? translatePtText(m) : m)).join("<br>")}</small>` : `<span class="mut">${esc(t("noItem"))}</span>`}`
       : `<small class="mut">${esc(t("emptyHint"))}</small>`;
@@ -1156,8 +1401,69 @@ const UI = {
     };
     $("lang-pt").onclick = () => { Store.state.lang = "pt"; Store.saveLocal(); this.render(); this.show(this.view); };
     $("lang-en").onclick = () => { Store.state.lang = "en"; Store.saveLocal(); this.render(); this.show(this.view); };
-    $("cfg").onclick = () => this.show(this.view ? "" : "sync");
-    $("led").onclick = () => this.show("sync");
+    $("cfg").onclick = e => {
+      e.stopPropagation();
+      const pop = $("menu-pop");
+      const open = pop.hidden;
+      pop.hidden = !open;
+      $("cfg").setAttribute("aria-expanded", String(open));
+    };
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".menu-wrap")) {
+        $("menu-pop").hidden = true;
+        $("cfg").setAttribute("aria-expanded", "false");
+      }
+    });
+    $("menu-pop").onclick = e => {
+      const b = e.target.closest("[data-m]");
+      if (!b) return;
+      const m = b.dataset.m;
+      if (m === "home") this.show("");
+      else if (m === "profile") { this.sysTab = "profile"; this.show("sys"); }
+      else if (m === "options") { this.sysTab = "options"; this.show("sys"); }
+      else if (m === "connections") { this.sysTab = "connections"; this.show("sys"); }
+      else if (m === "exit") {
+        $("menu-pop").hidden = true;
+        this.show("");
+        this.setMsg("sync", "Sessão encerrada na tela principal.", "warn");
+      }
+    };
+    $("sys-tabs").onclick = e => {
+      const b = e.target.closest("[data-stab]");
+      if (!b) return;
+      this.sysTab = b.dataset.stab;
+      this.showSysTab(this.sysTab);
+    };
+    $("acc-restore-btn").onclick = () => { $("acc-restore").hidden = !$("acc-restore").hidden; };
+    $("acc-ver-btn").onclick = () => { $("acc-ver").hidden = !$("acc-ver").hidden; };
+    $("sw-gfx").onclick = () => { Store.state.lite = !Store.state.lite; Store.saveLocal(); this.render(); };
+    $("sw-nav").onclick = () => { Store.state.showNav = Store.state.showNav === false ? true : false; Store.saveLocal(); this.show(this.view); };
+    $("sw-pt").onclick = () => { Store.state.translateItems = Store.state.translateItems === false ? true : false; Store.saveLocal(); this.render(); };
+    $("conn-list").onclick = e => {
+      const sw = e.target.closest("[data-cid]");
+      if (!sw) return;
+      const id = sw.dataset.cid;
+      Store.state.connections = (Store.state.connections || []).map(c => c.id === id ? Object.assign({}, c, { enabled: !c.enabled }) : c);
+      Store.saveLocal();
+      this.renderConnections();
+    };
+    $("btn-add-db").onclick = () => {
+      const name = prompt("Nome da nova DB (ex.: Maxroll, poe2db):");
+      if (!name || !name.trim()) return;
+      const url = (prompt("URL base (opcional):") || "").trim();
+      Store.state.connections = [
+        ...(Store.state.connections || []),
+        { id: "db_" + Date.now(), name: name.trim(), kind: "DB Personalizada", url, enabled: true, status: "Adicionada" }
+      ];
+      Store.saveLocal();
+      this.renderConnections();
+      this.setMsg("cst", `Fonte "${name.trim()}" adicionada.`, "ok");
+    };
+    $("btn-sync-all").onclick = () => {
+      const active = (Store.state.connections || []).filter(c => c.enabled).map(c => c.name);
+      this.setMsg("cst", active.length ? `Fontes ativas prontas: ${active.join(", ")}.` : "Nenhuma fonte ativada.", active.length ? "ok" : "warn");
+    };
+    $("led").onclick = () => { this.sysTab = "connections"; this.show("sys"); };
     $("nav").onclick = e => { const b = e.target.closest("[data-v]"); if (b) this.show(b.dataset.v); };
     $("sw").onclick = e => { const b = e.target.closest("[data-set]"); if (b) { this.set = +b.dataset.set; this.sel = null; this.render(); } };
     $("eq").onclick = e => {
