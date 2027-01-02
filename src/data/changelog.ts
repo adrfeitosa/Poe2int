@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.4.0";
-export const APP_SW_CACHE = "exilio-v4.4";
+export const APP_VERSION = "v4.5.0";
+export const APP_SW_CACHE = "exilio-v4.5";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,20 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.4.0",
+    ver: "v4.5.0",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Trade & Orio com economia: conversor Exalted/Divine/Chaos/Vaal/Alch/Regal (sincronização poe.ninja + taxas manuais) e estimativa de valor dos itens.",
+      "Opções ganhou a nova aba Agente (4 abas) com motor padrão, personalidade, orçamento, persistência da chave Gemini, sugestões automáticas e exportação do resumo.",
+      "Chat do Orio reformulado com formatação em negrito/itálico, botão Copiar, indicador de digitação, badge de estilo e chips de Joias e Preços.",
+      "Aba Árvore enxuta: removidos os stats do topo; só Ascendência e Joias abertos com ícones, alternador Lista/Grade, Orio para Joias e constelação interativa das passivas.",
+      "Aba Personagem: removidos editor inline, card Ascendência e tiles Passivas/Itens/Únicos; aba renomeada para Ficha (ícone pergaminho), Defesas & Atributos unificados com regen/bônus reais, barras de Resistências com overcap e Campanha com detecção automática ao importar."
+    ]
+  },
+  {
+    ver: "v4.4.0",
+    date: "02/01/2027",
     items: [
       "Aba Gemas com compactar e ampliar: botão global Ampliar/Compactar e acordeão individual por habilidade.",
       "Exibição simultânea de DPS e Dano médio (com mais fallbacks do PoB: AverageHit, CombinedAvg, Ignite/Bleed/Poison/DoT DPS).",

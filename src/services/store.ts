@@ -1,16 +1,31 @@
-import { mergeCampaignDefaults } from "../data/campaign";
+import { autoDetectCampaignFromStats, mergeCampaignDefaults } from "../data/campaign";
 import { DEFAULT_LEAGUE } from "../data/slots";
 import type {
   AppState,
   CharacterProfile,
   CharacterStats,
+  OrioConfig,
   ProfileRecord,
   PurchaseHint
 } from "../types";
+import { DEFAULT_ECONOMY_RATES } from "./economy";
 import { emptyTree, normalizeLegacyGems, parseGggCharacterJson, parseNinjaCharacterJson } from "./parser";
 
 const STORAGE_KEY = "exilio_v41";
 const LEGACY_KEYS = ["exilio_v4", "exilio_v38", "exilio_v34", "exilio_v33", "exilio"];
+
+export function defaultOrioConfig(): OrioConfig {
+  return {
+    defaultMode: "local",
+    persistKey: false,
+    persona: "economist",
+    defaultBudget: "budget",
+    autoAlertRes: true,
+    autoSuggestGems: true,
+    autoSuggestJewels: true,
+    showConversions: true
+  };
+}
 
 export function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Number.isFinite(n) ? n : min));
@@ -50,7 +65,7 @@ export function createProfileRecord(name = "Exilado", partial: Partial<ProfileRe
 function defaultState(): AppState {
   const starter = createProfileRecord("Novo Exilado");
   return {
-    version: 41,
+    version: 45,
     profiles: [starter],
     activeProfileId: starter.id,
     lite: false,
@@ -59,6 +74,8 @@ function defaultState(): AppState {
     showNav: true,
     translateItems: true,
     heroModules: { defenses: true, resists: true, attrs: true, campaign: true },
+    orio: defaultOrioConfig(),
+    economy: { ...DEFAULT_ECONOMY_RATES },
     ggg: {
       realm: "poe2",
       clientId: "",
@@ -160,6 +177,8 @@ class AppStore {
           showNav: raw.showNav !== false,
           translateItems: raw.translateItems !== false,
           heroModules: { ...base.heroModules, ...((raw.heroModules as Partial<AppState["heroModules"]>) ?? {}) },
+          orio: { ...base.orio, ...((raw.orio as Partial<AppState["orio"]>) ?? {}) },
+          economy: { ...base.economy, ...((raw.economy as Partial<AppState["economy"]>) ?? {}) },
           ggg: { ...base.ggg, ...((raw.ggg as Partial<AppState["ggg"]>) ?? {}) },
           googleUser: (raw.googleUser as AppState["googleUser"]) ?? null,
           updatedAt: Number(raw.updatedAt ?? 0)
@@ -227,21 +246,27 @@ class AppStore {
       ? parseGggCharacterJson(parsed, pen)
       : parseNinjaCharacterJson(parsed, pen);
 
+    let autoAdded = 0;
     this.change(rec => {
       rec.profile.name = result.name;
       if (result.account) rec.profile.account = result.account;
       rec.profile.league = result.league;
       rec.char = result.char;
       if (result.asc.length) rec.asc = result.asc;
+      const auto = autoDetectCampaignFromStats(result.char, rec.quests);
+      rec.quests = auto.updated;
+      autoAdded = auto.added;
       rec.hist = [...rec.hist, { nivel: result.char.nivel, vida: result.char.vida, dps: result.char.fullDps, source: result.char.source, data: result.char.data }].slice(-20);
     });
     const label = result.char.source === "ggg" ? "API oficial da GGG" : "poe.ninja";
-    return `"${result.name}" atualizado via ${label}!`;
+    return autoAdded
+      ? `"${result.name}" atualizado via ${label} (+${autoAdded} marcos de campanha detectados)!`
+      : `"${result.name}" atualizado via ${label}!`;
   }
 
   // Serialização usada pelo Google Drive sync (opcional)
   serializeForCloud(): string {
-    return JSON.stringify({ app: "Exílio", version: "4.4.0", data: this.state });
+    return JSON.stringify({ app: "Exílio", version: "4.5.0", data: this.state });
   }
 
   restoreFromCloud(text: string): string {
@@ -254,6 +279,8 @@ class AppStore {
       ...base,
       ...parsed.data,
       profiles: this.normalizeProfiles(parsed.data.profiles),
+      orio: { ...base.orio, ...(parsed.data.orio ?? {}) },
+      economy: { ...base.economy, ...(parsed.data.economy ?? {}) },
       ggg: { ...base.ggg, ...(parsed.data.ggg ?? {}) },
       heroModules: { ...base.heroModules, ...(parsed.data.heroModules ?? {}) }
     };

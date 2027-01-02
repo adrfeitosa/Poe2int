@@ -13,7 +13,7 @@ import { renderHero, type HeroUiState } from "./ui/hero";
 import { bindOptionsEvents, renderOptions, type OptionsContext } from "./ui/options";
 import { mountOrioModal } from "./ui/orio-modal";
 import { renderTrade, type TradeUiState } from "./ui/trade";
-import { renderTree } from "./ui/tree";
+import { bindTreeEvents, renderTree, type TreeUiState } from "./ui/tree";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -29,7 +29,16 @@ const heroUi: HeroUiState = { selectedRes: null, showCfg: false };
 const gearUi: GearUiState = { set: 1, selectedIndex: null, entries: [] };
 const charUi: CharacterUiState = { tab: "attrs", selectedAct: 1 };
 const gemsUi: GemsUiState = { search: "", mode: "all", expandedIds: [], allExpanded: false };
-const tradeUi: TradeUiState = { budget: "budget", compareInput: "", compareResult: null };
+const treeUi: TreeUiState = { ascView: "list", jewelsView: "list", nodeFilter: "all", selectedNodeId: null };
+const tradeUi: TradeUiState = {
+  budget: store.state.orio.defaultBudget,
+  compareInput: "",
+  compareResult: null,
+  convAmount: "1",
+  convFrom: "divine",
+  convTo: "exalted",
+  syncingRates: false
+};
 
 const orioModal = mountOrioModal();
 
@@ -75,6 +84,7 @@ function renderChrome(): void {
   if (menu) {
     menu.innerHTML = `
       <button type="button" role="menuitem" data-m="connections">${uiIc("plug")}<span>${esc(tr(lang, "menuConn"))}</span></button>
+      <button type="button" role="menuitem" data-m="agent">${uiIc("spark")}<span>${esc(tr(lang, "agentTab"))} (Orio)</span></button>
       <button type="button" role="menuitem" data-m="account">${uiIc("cloud")}<span>${esc(tr(lang, "menuAcc"))}</span></button>
       <button type="button" role="menuitem" data-m="options">${uiIc("gear")}<span>${esc(tr(lang, "menuOpt"))}</span></button>
       <div class="sep"></div>
@@ -108,13 +118,18 @@ function renderTradeView(): void {
   renderTrade(tradeUi, () => renderTradeView());
 }
 
+function renderTreeView(): void {
+  renderTree(treeUi);
+}
+
 function renderAll(): void {
   renderChrome();
   renderHero(heroUi);
   renderGear(gearUi);
   renderTradeView();
   renderGemsView();
-  renderTree();
+  renderTreeView();
+  orioModal.syncConfig();
   if (activeView === "char") renderCharacter(charUi);
   if (activeView === "sys") renderOptions(optCtx);
 }
@@ -171,6 +186,7 @@ byId("menu-pop")?.addEventListener("click", e => {
   if (!btn?.dataset.m) return;
   const m = btn.dataset.m;
   if (m === "connections") { optCtx.tab = "connections"; showView("sys"); }
+  else if (m === "agent") { optCtx.tab = "agent"; showView("sys"); }
   else if (m === "account") { optCtx.tab = "account"; showView("sys"); }
   else if (m === "options") { optCtx.tab = "options"; showView("sys"); }
   else if (m === "exit") showView("");
@@ -306,6 +322,7 @@ bindCharacterEvents(charUi, () => {
   gearUi.selectedIndex = null;
   heroUi.selectedRes = null;
 });
+bindTreeEvents(treeUi, renderTreeView);
 bindOptionsEvents(optCtx);
 
 store.subscribe(renderAll);

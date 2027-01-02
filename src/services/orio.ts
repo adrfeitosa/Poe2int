@@ -2,6 +2,7 @@ import { computeCampaignSummary } from "../data/campaign";
 import { formatCompactNumber, translateGemName } from "../data/i18n";
 import { DEFAULT_LEAGUE } from "../data/slots";
 import type { ActionLink, BudgetTier, CharacterStats, ItemData, OrioMessage, OrioReply } from "../types";
+import { convertCurrency, CURRENCY_META, estimateItemValue, formatCurrencyAmount, formatExWithDiv, parseCurrencyQuery } from "./economy";
 import { parseItemText } from "./parser";
 import { repoeCompatibleSupports, repoeGemLink } from "./repoe";
 import { store } from "./store";
@@ -48,7 +49,8 @@ export const TRADE_CATEGORIES: Record<string, string> = {
   "Ring 2": "accessory.ring",
   Weapon: "weapon",
   "Weapon 1": "weapon",
-  "Weapon 2": "armour.shield"
+  "Weapon 2": "armour.shield",
+  Jewel: "jewel"
 };
 
 const ORIO_KEY_STORAGE = "exilio_orio_gemini_key";
@@ -188,6 +190,10 @@ export function comparePastedItem(raw: string, budget: BudgetTier = "budget"): O
   if (sNew.spirit || sOld.spirit) lines.push(`• Espírito: ${fmt(sNew.spirit, sOld.spirit)}`);
   if (sNew.str || sNew.dex || sNew.int || sOld.str || sOld.dex || sOld.int) {
     lines.push(`• Atributos: Str ${fmt(sNew.str, sOld.str)} | Dex ${fmt(sNew.dex, sOld.dex)} | Int ${fmt(sNew.int, sOld.int)}`);
+  }
+  if (store.state.orio.showConversions) {
+    const est = estimateItemValue(parsed, slot, store.state.economy);
+    lines.push(`• Valor estimado (ref.): **${est.label}**`);
   }
 
   return {
@@ -348,22 +354,123 @@ export function recommendSupportsForSkill(skillName: string, equippedSupports: s
   };
 }
 
+export function recommendJewels(budget: BudgetTier = "budget"): OrioReply {
+  const rec = store.active();
+  const c = rec.char;
+  const rates = store.state.economy;
+  const pen = Number(rec.profile.resPenalty || 0);
+  const jewels = c.joias ?? [];
+  const lowClass = `${c.classe} ${c.baseClasse ?? ""}`.toLowerCase();
+
+  let hasLife = 0, hasRes = 0, hasCrit = 0, hasSpeed = 0, hasDmg = 0;
+  for (const j of jewels) {
+    const txt = j.m.join(" ").toLowerCase();
+    if (/life|vida|energy shield|escudo/.test(txt)) hasLife++;
+    if (/resistance|resist/.test(txt)) hasRes++;
+    if (/crit|crític/.test(txt)) hasCrit++;
+    if (/speed|veloc/.test(txt)) hasSpeed++;
+    if (/damage|dano/.test(txt)) hasDmg++;
+  }
+
+  const jewelType = /monk|invoker|assassin|shadow|ranger|deadeye|huntress/.test(lowClass)
+    ? "Emerald (Evasão / Crítico / Velocidade de Ataque)"
+    : /witch|sorceress|stormweaver|chronomancer|lich/.test(lowClass)
+      ? "Sapphire (Escudo de Energia / Dano Elemental / Crítico de Magia)"
+      : "Ruby (Vida / Armadura / Dano Físico ou Fogo)";
+
+  const missing: string[] = [];
+  if ((c.fogo !== null && c.fogo + pen < 75) || (c.gelo !== null && c.gelo + pen < 75) || (c.raio !== null && c.raio + pen < 75)) {
+    missing.push("Resistência Elemental / All Elemental Resistances (+10–15%)");
+  }
+  if (hasCrit < 2) missing.push("Chance & Dano de Crítico (principal multiplicador de DPS)");
+  if (hasSpeed < 2) missing.push("Velocidade de Ataque / Conjuração");
+  if (hasLife < 2) missing.push("% Máximo de Escudo de Energia ou Vida / Recarga");
+  if (hasDmg < 2) missing.push("% Dano Elemental / Dano do seu tipo principal");
+
+  const bud = ORIO_BUDGETS[budget];
+  const priceLine = bud.maxEx
+    ? `Orçamento alvo: **${formatExWithDiv(bud.maxEx, rates)}**`
+    : "Orçamento alvo: **Endgame (Time-Lost / Joias 4 mods)**";
+
+  const lines = [
+    `**💎 Análise de Joias — ${rec.profile.name}**`,
+    `• Joias equipadas: **${jewels.length}** (${c.tree.jewelSockets ?? jewels.length} engastes)`,
+    `• Base ideal p/ sua classe: **${jewelType}**`,
+    `• ${priceLine}`,
+    "",
+    "**Prioridades recomendadas para suas joias:**",
+    ...missing.slice(0, 4).map(m => `• ${m}`),
+    "",
+    "**Combinação meta da comunidade:**",
+    "• **Econômico:** 2 mods de dano/velocidade + 1 mod defensivo (ES/Vida ou Res).",
+    "• **Endgame:** Crítico + Dano Elemental + Velocidade + Time-Lost Jewel com raio em notáveis."
+  ];
+
+  return {
+    tag: "jewels",
+    text: lines.join("\n"),
+    links: [{ label: `💎 Buscar Joias (${bud.maxEx ? `≤${bud.maxEx} Ex` : "Endgame"})`, url: buildTradeUrl("Jewel", rec.profile.league, budget) }]
+  };
+}
+
 export class OrioEngine {
   history: OrioMessage[] = [];
 
   getSessionKey(): string {
-    return (sessionStorage.getItem(ORIO_KEY_STORAGE) ?? "").trim();
+    const ls = localStorage.getItem(ORIO_KEY_STORAGE) ?? "";
+    const ss = sessionStorage.getItem(ORIO_KEY_STORAGE) ?? "";
+    return (ls || ss).trim();
   }
 
   setSessionKey(key: string): void {
     const clean = key.trim();
-    if (clean) sessionStorage.setItem(ORIO_KEY_STORAGE, clean);
-    else sessionStorage.removeItem(ORIO_KEY_STORAGE);
+    if (!clean) {
+      sessionStorage.removeItem(ORIO_KEY_STORAGE);
+      localStorage.removeItem(ORIO_KEY_STORAGE);
+      return;
+    }
+    if (store.state.orio.persistKey) {
+      localStorage.setItem(ORIO_KEY_STORAGE, clean);
+      sessionStorage.removeItem(ORIO_KEY_STORAGE);
+    } else {
+      sessionStorage.setItem(ORIO_KEY_STORAGE, clean);
+      localStorage.removeItem(ORIO_KEY_STORAGE);
+    }
+  }
+
+  formatEconomyReply(query?: string): OrioReply {
+    const rates = store.state.economy;
+    const parsed = query ? parseCurrencyQuery(query) : null;
+    if (parsed) {
+      const result = convertCurrency(parsed.amount, parsed.from, parsed.to, rates);
+      return {
+        tag: "economy",
+        text: `**💱 Conversão rápida (${rates.source === "poe.ninja" ? "poe.ninja" : rates.source === "manual" ? "Manual" : "Ref."}):**\n• **${parsed.amount} ${CURRENCY_META[parsed.from].label}** = **${formatCurrencyAmount(result, parsed.to)}**\n\n• 1 Divine = **${rates.divineToEx} Ex** | 1 Chaos = **${rates.chaosToEx} Ex** | 1 Vaal = **${rates.vaalToEx} Ex**`
+      };
+    }
+    const rec = store.active();
+    const weak = analyzeWeakSlots(rec.char).slice(0, 2);
+    const estLines = weak
+      .filter(w => w.item)
+      .map(w => `• ${w.slot} (${w.item!.n}): **${estimateItemValue(w.item, w.slot, rates).label}**`);
+    return {
+      tag: "economy",
+      text: [
+        `**💱 Cotações atuais (${rates.source === "poe.ninja" ? "poe.ninja" : rates.source === "manual" ? "Manual" : "Referência"}):**`,
+        `• 1 Divine Orb = **${rates.divineToEx} Exalted**`,
+        `• 1 Chaos Orb = **${rates.chaosToEx} Exalted**`,
+        `• 1 Vaal Orb = **${rates.vaalToEx} Exalted** · 1 Alch = **${rates.alchemyToEx} Ex**`,
+        ...(estLines.length ? ["", "**Estimativa dos seus itens em análise:**", ...estLines] : []),
+        "",
+        "• Pergunte ex.: *quanto vale 2 div em ex* ou ajuste as taxas na aba **Trade**."
+      ].join("\n")
+    };
   }
 
   recommendTrade(slotReq = "auto", budget: BudgetTier = "budget"): OrioReply {
     const rec = store.active();
     const c = rec.char;
+    const rates = store.state.economy;
     const pen = Number(rec.profile.resPenalty || 0);
     const bud = ORIO_BUDGETS[budget];
     const miss: string[] = [];
@@ -376,8 +483,8 @@ export class OrioEngine {
     const normalized = chosen.startsWith("Ring") ? "Ring" : chosen.startsWith("Weapon") ? "Weapon" : chosen;
 
     const bullets = [
-      `Categoria: ${normalized}`,
-      `Orçamento: ${bud.label} (online · menor preço primeiro)`
+      `Categoria: **${normalized}**`,
+      `Orçamento: **${bud.maxEx && store.state.orio.showConversions ? formatExWithDiv(bud.maxEx, rates) : bud.label}** (menor preço primeiro)`
     ];
     if (normalized === "Boots") bullets.push(`Movement Speed ≥ ${bud.msMin}%`);
     if (normalized !== "Weapon") bullets.push(`Vida Máxima ≥ +${bud.lifeMin}`);
@@ -396,12 +503,12 @@ export class OrioEngine {
 
     return {
       tag: "trade",
-      text: `Plano de compra inteligente do Orio para ${normalized} (${rec.profile.league}):\n• ${bullets.join("\n• ")}\n\nDica de economia: use Weighted Sum (Fogo/Gelo/Raio peso 1 + All Res peso 3) para achar itens mistos até 50% mais baratos.`,
+      text: `**🛒 Plano de compra do Orio — ${normalized} (${rec.profile.league}):**\n• ${bullets.join("\n• ")}\n\nDica de economia: use **Weighted Sum** (Fogo/Gelo/Raio peso 1 + All Res peso 3) para achar itens mistos até 50% mais baratos.`,
       links
     };
   }
 
-  localReply(intent: string, budget: BudgetTier = "budget", slotReq = "auto"): OrioReply {
+  localReply(intent: string, budget: BudgetTier = "budget", slotReq = "auto", rawPrompt = ""): OrioReply {
     const rec = store.active();
     const c = rec.char;
     const camp = computeCampaignSummary(rec.quests);
@@ -409,27 +516,29 @@ export class OrioEngine {
     const eff = (v: number | null) => (v !== null ? v + pen : null);
     const f = eff(c.fogo), g = eff(c.gelo), r = eff(c.raio), k = eff(c.caos);
 
+    if (intent === "economy") return this.formatEconomyReply(rawPrompt);
     if (!c.hasData && intent !== "buffs") {
       return {
         tag: "audit",
-        text: "Olá! Eu sou o Orio. Ainda não há ficha carregada neste perfil.\nImporte seu código PoB ou arquivo JSON em Opções → Conexões/Dados para eu auditar seus itens, resistências, campanha e montar buscas baratas no Trade."
+        text: "Olá! Eu sou o **Orio**. Ainda não há ficha carregada neste perfil.\nImporte seu código PoB ou arquivo JSON em **Opções → Fontes** para eu auditar seus itens, resistências, gemas, joias e valores no Trade."
       };
     }
 
     if (intent === "trade") return this.recommendTrade(slotReq, budget);
+    if (intent === "jewels") return recommendJewels(budget);
 
     if (intent === "buffs") {
       const pending = rec.quests.filter(q => !q.done);
       if (!pending.length) {
-        return { tag: "buffs", text: `Campanha 100% concluída (${camp.totalDone}/${camp.total})! Todos os buffs permanentes já foram adquiridos.` };
+        return { tag: "buffs", text: `Campanha **100% concluída** (${camp.totalDone}/${camp.total})! Todos os buffs permanentes já foram adquiridos.` };
       }
       const resPending = pending.filter(q => q.cat === "res").slice(0, 4);
       const spPending = pending.filter(q => q.cat === "spirit");
       const ptsPending = pending.filter(q => q.cat === "points");
-      const parts = [`Campanha em ${camp.pct}% (${camp.totalDone}/${camp.total}):`];
-      if (resPending.length) parts.push(`• Resistências grátis:\n  ${resPending.map(q => `Ato ${q.act} — ${q.name} (${q.eff})`).join("\n  ")}`);
-      if (spPending.length) parts.push(`• Espírito grátis:\n  ${spPending.map(q => `Ato ${q.act} — ${q.name} (+${q.val})`).join("\n  ")}`);
-      if (ptsPending.length) parts.push(`• Faltam ${ptsPending.length * 2} pontos de passiva de conjunto de arma.`);
+      const parts = [`**Campanha em ${camp.pct}% (${camp.totalDone}/${camp.total}):**`];
+      if (resPending.length) parts.push(`• **Resistências grátis:**\n  ${resPending.map(q => `Ato ${q.act} — ${q.name} (${q.eff})`).join("\n  ")}`);
+      if (spPending.length) parts.push(`• **Espírito grátis:**\n  ${spPending.map(q => `Ato ${q.act} — ${q.name} (+${q.val})`).join("\n  ")}`);
+      if (ptsPending.length) parts.push(`• Faltam **${ptsPending.length * 2} pontos** de passiva de conjunto de arma.`);
       return { tag: "buffs", text: parts.join("\n\n") };
     }
 
@@ -440,14 +549,14 @@ export class OrioEngine {
       if (r !== null && r < 75) missing.push(`Raio ${r}% (faltam ${75 - r}%)`);
       if (k !== null && k < 30) missing.push(`Caos ${k}% (meta 30%+)`);
       if (!missing.length) {
-        return { tag: "res", text: "Resistências elementais fechadas (75%+) e Caos saudável! Agora o melhor retorno é Vida/ES, Move Speed e DPS." };
+        return { tag: "res", text: "Resistências elementais fechadas (**75%+**) e Caos saudável! Agora o melhor retorno é Vida/ES, Move Speed e DPS." };
       }
       const free = rec.quests.filter(q => !q.done && q.cat === "res").slice(0, 3);
-      const freeText = free.length ? `\n\nAntes de gastar currency, pegue grátis na campanha:\n• ${free.map(q => `Ato ${q.act} — ${q.name} (${q.eff})`).join("\n• ")}` : "";
+      const freeText = free.length ? `\n\n**Antes de gastar currency, pegue grátis na campanha:**\n• ${free.map(q => `Ato ${q.act} — ${q.name} (${q.eff})`).join("\n• ")}` : "";
       const tr = this.recommendTrade("Ring", budget);
       return {
         tag: "res",
-        text: `Auditoria de resistências (${rec.profile.name}):\n• ${missing.join("\n• ")}${freeText}\n\n${tr.text}`,
+        text: `**Auditoria de resistências (${rec.profile.name}):**\n• ${missing.join("\n• ")}${freeText}\n\n${tr.text}`,
         links: tr.links
       };
     }
@@ -483,7 +592,7 @@ export class OrioEngine {
 
       return {
         tag: "gems",
-        text: `Gemas carregadas (${summary.length} principais · Espírito campanha +${camp.spirit}/110):\n${summary.join("\n")}${deep}`
+        text: `**Gemas carregadas (${summary.length} principais · Espírito campanha +${camp.spirit}/110):**\n${summary.join("\n")}${deep}`
       };
     }
 
@@ -500,11 +609,16 @@ export class OrioEngine {
     }
 
     const lines = [
-      `Auditoria do Orio — ${rec.profile.name} (${c.classe || "Classe ?"} · Nv.${c.nivel ?? "–"} · Campanha ${camp.pct}%):`,
-      alerts.length ? `• Pontos de atenção: ${alerts.join(" · ")}` : "• Defesas e resistências elementais equilibradas!",
-      `• Slots mais fracos p/ upgrade barato:\n  ${top2.map(w => `${w.slot}: ${w.item?.n ?? "Vazio"} (score ${w.score})${w.issues.length ? ` — ${w.issues.join(", ")}` : ""}`).join("\n  ")}`,
-      "• Dica: toque em '✦ Orio: reforços & combos' na aba Gemas para ver suportes compatíveis e combinações da comunidade!"
+      `**🩺 Auditoria do Orio — ${rec.profile.name}** (${c.classe || "Classe ?"} · Nv.${c.nivel ?? "–"} · Campanha ${camp.pct}%)`,
+      alerts.length && store.state.orio.autoAlertRes ? `• **Atenção:** ${alerts.join(" · ")}` : "• Defesas e resistências elementais equilibradas!",
+      `• **Slots mais fracos p/ upgrade:**\n  ${top2.map(w => `${w.slot}: ${w.item?.n ?? "Vazio"} (score ${w.score})${w.issues.length ? ` — ${w.issues.join(", ")}` : ""}`).join("\n  ")}`
     ];
+    if (store.state.orio.showConversions) {
+      lines.push(`• **Cotação ativa:** 1 Div = **${store.state.economy.divineToEx} Ex** · 1 Chaos = **${store.state.economy.chaosToEx} Ex**`);
+    }
+    if (store.state.orio.autoSuggestGems && c.skills.length) {
+      lines.push("• Dica: toque em **Gemas** ou **Joias** acima para recomendações detalhadas.");
+    }
 
     return {
       tag: "audit",
@@ -533,11 +647,13 @@ export class OrioEngine {
 
   private inferIntent(text: string): string {
     const low = text.toLowerCase();
+    if (parseCurrencyQuery(text) || /cota[çc][ãa]o|divine|exalted|convers|pre[çc]o\s+d/.test(low)) return "economy";
+    if (/joia|jewel|time-lost|engaste/.test(low)) return "jewels";
     const mentionedSkill = this.findMentionedSkill(text);
     if (mentionedSkill && /refor|suport|combo|combina|melhor|dano|dps|gema|link|usar|funciona/.test(low)) {
       return `skill:${mentionedSkill}`;
     }
-    if (/trade|compr|barat|exalted|upgrade|mercado|pre[çc]o/.test(low)) return "trade";
+    if (/trade|compr|barat|upgrade|mercado/.test(low)) return "trade";
     if (/res\b|resist|fogo|gelo|raio|caos|fire|cold|light|chaos/.test(low)) return "res";
     if (/buff|ato|campanha|miss[ãa]o|quest|espirito|esp[íi]rito/.test(low)) return "buffs";
     if (/gema|skill|suporte|refor|combo|combina|dano|dps|gem/.test(low)) return "gems";
@@ -559,6 +675,11 @@ export class OrioEngine {
       evasao: c.evasao,
       armadura: c.armadura,
       dps_total: c.fullDps,
+      taxas_moeda: {
+        divine_em_exalted: store.state.economy.divineToEx,
+        chaos_em_exalted: store.state.economy.chaosToEx,
+        fonte: store.state.economy.source
+      },
       resistencias: {
         fogo: c.fogo !== null ? c.fogo + pen : null,
         gelo: c.gelo !== null ? c.gelo + pen : null,
@@ -568,6 +689,7 @@ export class OrioEngine {
       campanha_pct: camp.pct,
       buffs_pendentes: rec.quests.filter(q => !q.done).slice(0, 8).map(q => `Ato ${q.act}: ${q.name} (${q.eff})`),
       slots_fracos: analyzeWeakSlots(c).slice(0, 3).map(w => ({ slot: w.slot, item: w.item?.n ?? "Vazio", score: w.score, issues: w.issues })),
+      joias: c.joias.map(j => ({ nome: j.n, base: j.b, mods: j.m.slice(0, 5) })),
       skills_detalhadas: c.skills.slice(0, 8).map(g => ({
         ativa: g.active.name,
         dps: g.dps,
@@ -594,9 +716,9 @@ export class OrioEngine {
     const key = this.getSessionKey();
 
     if (!useGemini || !key) {
-      const reply = this.localReply(intent, budget, slotReq);
+      const reply = this.localReply(intent, budget, slotReq, prompt);
       if (useGemini && !key) {
-        reply.text += "\n\n(Cole sua chave Gemini acima para ativar respostas avançadas com busca na web.)";
+        reply.text += "\n\n(Configure sua chave Gemini em **Opções → Agente** ou acima para ativar busca web.)";
       }
       this.history.push({ role: "orio", text: reply.text, links: reply.links, at: Date.now() });
       return reply;
@@ -605,12 +727,18 @@ export class OrioEngine {
     const ctx = this.buildContextJson();
     const tradeRef = this.recommendTrade(slotReq, budget);
     const recent = this.history.slice(-6).map(m => `${m.role === "user" ? "Jogador" : "Orio"}: ${m.text}`).join("\n");
+    const personaInstr: Record<string, string> = {
+      direct: "Estilo DIRETO: seja curto, objetivo e em bullet points táticos.",
+      detailed: "Estilo DETALHISTA: explique o porquê de cada escolha, sinergias e escalonamento.",
+      economist: "Estilo ECONOMISTA: foque em custo-benefício, conversões Exalted/Divine e alternativas baratas."
+    };
     const fullPrompt = [
-      "Você é o Orio, inteligência especialista em Path of Exile 2 (1.0 Conquerors of Wraeclast) dentro do PWA Exílio.",
+      "Você é o Orio, agente especialista em Path of Exile 2 (1.0 Conquerors of Wraeclast) dentro do PWA Exílio.",
+      personaInstr[store.state.orio.persona] ?? personaInstr.economist,
       `Contexto atual do personagem: ${JSON.stringify(ctx)}`,
       `Orçamento desejado: ${ORIO_BUDGETS[budget].label}.`,
       `Histórico recente:\n${recent}`,
-      "Responda de forma objetiva, prática e em PT-BR. Quando envolver gemas/reforços/DPS, liste apenas suportes compatíveis com as tags da habilidade, destaque os que mais aumentam o dano e cite combinações populares da comunidade (ex.: poe.ninja). Quando envolver trade/upgrade, sugira mods exatos, únicos custo-benefício (nome em inglês) e dicas para pagar pouco Exalted Orbs."
+      "Responda em PT-BR usando **negrito** e listas com •. Para gemas/reforços/joias, sugira apenas opções compatíveis e combinações populares da comunidade (ex.: poe.ninja). Para preços/trade, cite valores aproximados em Exalted e Divine conforme taxas_moeda."
     ].join("\n\n");
 
     try {

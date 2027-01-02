@@ -122,16 +122,60 @@ export function buildDefaultQuests(savedMap?: Record<string, { done: boolean; se
 }
 
 export function mergeCampaignDefaults(savedQuests?: Partial<QuestRewardState>[]): QuestRewardState[] {
-  const map: Record<string, { done: boolean; selectedOption?: string | null }> = {};
+  const map: Record<string, { done: boolean; selectedOption?: string | null; autoDetected?: boolean }> = {};
   for (const q of Array.isArray(savedQuests) ? savedQuests : []) {
     if (!q?.id) continue;
-    if (q.id === "a2_sun_relic") map.a2_relics = { done: Boolean(q.done), selectedOption: "sun" };
-    else if (q.id === "a3_venom") map.a3_venom = { done: Boolean(q.done), selectedOption: q.selectedOption ?? "veil" };
-    else if (q.id === "a4_kaom") map.a4_karui = { done: Boolean(q.done), selectedOption: "kaom" };
-    else if (q.id === "a4_justice") map.a4_justice = { done: Boolean(q.done), selectedOption: q.selectedOption ?? "mana" };
-    else map[q.id] = { done: Boolean(q.done), selectedOption: q.selectedOption ?? null };
+    if (q.id === "a2_sun_relic") map.a2_relics = { done: Boolean(q.done), selectedOption: "sun", autoDetected: q.autoDetected };
+    else if (q.id === "a3_venom") map.a3_venom = { done: Boolean(q.done), selectedOption: q.selectedOption ?? "veil", autoDetected: q.autoDetected };
+    else if (q.id === "a4_kaom") map.a4_karui = { done: Boolean(q.done), selectedOption: "kaom", autoDetected: q.autoDetected };
+    else if (q.id === "a4_justice") map.a4_justice = { done: Boolean(q.done), selectedOption: q.selectedOption ?? "mana", autoDetected: q.autoDetected };
+    else map[q.id] = { done: Boolean(q.done), selectedOption: q.selectedOption ?? null, autoDetected: q.autoDetected };
   }
-  return buildDefaultQuests(map);
+  return CAMPAIGN_CATALOG.map(def => {
+    const saved = map[def.id];
+    return {
+      ...def,
+      options: def.options ? def.options.map(o => ({ ...o })) : undefined,
+      done: Boolean(saved?.done),
+      selectedOption: saved?.selectedOption ?? (def.options?.[0]?.id ?? null),
+      autoDetected: saved?.autoDetected
+    };
+  });
+}
+
+// Detecta automaticamente marcos concluídos da campanha ao ler ficha do poe.ninja / API GGG
+export function autoDetectCampaignFromStats(
+  char: { nivel: number | null; espirito: number | null; passivas: number | null; itens: Record<string, unknown>; hasData: boolean },
+  quests: QuestRewardState[]
+): { updated: QuestRewardState[]; added: number } {
+  if (!char.hasData) return { updated: quests, added: 0 };
+  const lvl = char.nivel ?? 0;
+  const spirit = char.espirito ?? 0;
+  const hasCharm3 = Boolean(char.itens?.["Charm 3"] || char.itens?.["Charm 2"]);
+  const clearedActs = new Set<number>();
+  if (lvl >= 18) clearedActs.add(1);
+  if (lvl >= 32) clearedActs.add(2);
+  if (lvl >= 45) clearedActs.add(3);
+  if (lvl >= 53) clearedActs.add(4);
+  if (lvl >= 61) clearedActs.add(5);
+  if (lvl >= 65) clearedActs.add(6);
+
+  let added = 0;
+  const updated = quests.map(q => {
+    if (q.done) return q;
+    const isChoiceOnly = Boolean(q.choice && q.id !== "a2_relics");
+    let mark = false;
+    if (!isChoiceOnly && clearedActs.has(q.act)) mark = true;
+    if (q.id === "a2_relics" && hasCharm3) mark = true;
+    if (spirit >= 100 && (q.id === "a1_spirit" || q.id === "a3_spirit" || q.id === "a5_spirit")) mark = true;
+    else if (spirit >= 60 && (q.id === "a1_spirit" || q.id === "a3_spirit")) mark = true;
+    else if (spirit >= 30 && q.id === "a1_spirit") mark = true;
+    if (spirit >= 110 && q.id === "end_uhtred") mark = true;
+    if (!mark) return q;
+    added++;
+    return { ...q, done: true, autoDetected: true };
+  });
+  return { updated, added };
 }
 
 export function computeCampaignSummary(quests: QuestRewardState[]): CampaignSummary {

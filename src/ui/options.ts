@@ -1,8 +1,10 @@
+import { autoDetectCampaignFromStats } from "../data/campaign";
 import { APP_CHANGELOG, APP_VERSION } from "../data/changelog";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
 import { DEFAULT_LEAGUE } from "../data/slots";
 import { googleSync } from "../services/google";
+import { orio } from "../services/orio";
 import {
   analyzePoBXml,
   decompressPoB,
@@ -13,7 +15,7 @@ import {
 } from "../services/parser";
 import { store } from "../services/store";
 import { getRepoeMeta, isRepoeLoaded } from "../services/repoe";
-import type { SysTabId } from "../types";
+import type { BudgetTier, OrioPersona, SysTabId } from "../types";
 import { backHudBtn, byId, esc, setInlineMsg, toast } from "./dom";
 
 const UPD_LOG_KEY = "exilio_upd_log";
@@ -48,6 +50,7 @@ export function renderOptions(ctx: OptionsContext): void {
   const prof = store.active().profile;
   const ggg = s.ggg;
   const gu = s.googleUser;
+  const oc = s.orio;
   const canDrive = Boolean(googleSync.token);
   const logs = getUpdateLogs();
   const lastLog = logs[0] ? ` · ${logs[0].slice(1, 17)}` : "";
@@ -58,8 +61,9 @@ export function renderOptions(ctx: OptionsContext): void {
       <h2>⚙️ ${esc(tr(lang, "options"))}</h2>
     </div>
 
-    <div class="opt-tabs opt-tabs-3" role="tablist" aria-label="Categorias de opções">
+    <div class="opt-tabs" role="tablist" aria-label="Categorias de opções">
       <button type="button" role="tab" data-stab="options" aria-pressed="${ctx.tab === "options"}" aria-selected="${ctx.tab === "options"}"><span>⚙️</span><span>${esc(tr(lang, "options"))}</span></button>
+      <button type="button" role="tab" data-stab="agent" aria-pressed="${ctx.tab === "agent"}" aria-selected="${ctx.tab === "agent"}"><span>✦</span><span>${esc(tr(lang, "agentTab"))}</span></button>
       <button type="button" role="tab" data-stab="connections" aria-pressed="${ctx.tab === "connections"}" aria-selected="${ctx.tab === "connections"}"><span>🔌</span><span>${esc(tr(lang, "sources"))}</span></button>
       <button type="button" role="tab" data-stab="account" aria-pressed="${ctx.tab === "account"}" aria-selected="${ctx.tab === "account"}"><span>☁️</span><span>${esc(tr(lang, "account"))}</span></button>
     </div>
@@ -127,6 +131,82 @@ export function renderOptions(ctx: OptionsContext): void {
       <footer class="sys-footer">
         <b>Exílio ${APP_VERSION}</b> · Fontes: poe.ninja, API oficial GGG &amp; repoe-fork/poe2 (MIT) · IA: Orio
       </footer>
+    </div>
+
+    <div id="stab-agent" role="tabpanel" ${ctx.tab !== "agent" ? "hidden" : ""}>
+      <div class="opt-group-title">Agente Orio · Inteligência PoE2</div>
+      <div class="opt-group" style="padding:12px">
+        <div class="stack">
+          <div class="field">
+            <label for="orio-cfg-mode">Motor padrão ao abrir o chat</label>
+            <select id="orio-cfg-mode">
+              <option value="local" ${oc.defaultMode === "local" ? "selected" : ""}>Local (offline + repoe-fork/poe2)</option>
+              <option value="gemini" ${oc.defaultMode === "gemini" ? "selected" : ""}>Gemini IA (Helium + Busca Web)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="orio-cfg-persona">Estilo de resposta (Personalidade)</label>
+            <select id="orio-cfg-persona">
+              <option value="economist" ${oc.persona === "economist" ? "selected" : ""}>Economista (foco custo-benefício &amp; preços)</option>
+              <option value="direct" ${oc.persona === "direct" ? "selected" : ""}>Direto (tático e resumido)</option>
+              <option value="detailed" ${oc.persona === "detailed" ? "selected" : ""}>Detalhista (explica sinergias e escalonamento)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="orio-cfg-budget">Orçamento padrão no Trade</label>
+            <select id="orio-cfg-budget">
+              <option value="budget" ${oc.defaultBudget === "budget" ? "selected" : ""}>Econômico (1–15 Exalted)</option>
+              <option value="mid" ${oc.defaultBudget === "mid" ? "selected" : ""}>Custo-benefício (15–60 Exalted)</option>
+              <option value="endgame" ${oc.defaultBudget === "endgame" ? "selected" : ""}>Endgame (60+ Exalted)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="orio-cfg-key">Chave Gemini API (opcional p/ busca na web)</label>
+            <input id="orio-cfg-key" type="password" autocomplete="off" value="${esc(orio.getSessionKey())}" placeholder="AIza...">
+            <small class="mut">Sem chave, o Orio roda 100% local com dados reais do <code>repoe-fork/poe2</code>.</small>
+          </div>
+          <div class="opt-item" style="padding:6px 0">
+            <div><strong>Lembrar chave neste aparelho</strong><small>Desligado: mantém só durante a sessão</small></div>
+            <button type="button" class="sw-toggle" id="sw-orio-persist" role="switch" aria-checked="${oc.persistKey}" aria-label="Lembrar chave Gemini"></button>
+          </div>
+          <div class="row">
+            <button type="button" id="btn-orio-save-key" class="btn-sm btn-primary">Salvar chave</button>
+            <button type="button" id="btn-orio-open-chat" class="btn-sm">✦ Abrir chat</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="opt-group-title">Sugestões Automáticas</div>
+      <div class="opt-group">
+        <div class="opt-item">
+          <div><strong>Alertar resistências fora do cap</strong><small>Destaca Fogo/Gelo/Raio &lt;75% na auditoria</small></div>
+          <button type="button" class="sw-toggle" id="sw-orio-res" role="switch" aria-checked="${oc.autoAlertRes}" aria-label="Alertar resistências"></button>
+        </div>
+        <div class="opt-item">
+          <div><strong>Sugerir gemas &amp; combos</strong><small>Reforços compatíveis e metas da comunidade</small></div>
+          <button type="button" class="sw-toggle" id="sw-orio-gems" role="switch" aria-checked="${oc.autoSuggestGems}" aria-label="Sugerir gemas"></button>
+        </div>
+        <div class="opt-item">
+          <div><strong>Sugerir joias na Árvore</strong><small>Recomenda mods e bases p/ sua classe</small></div>
+          <button type="button" class="sw-toggle" id="sw-orio-jewels" role="switch" aria-checked="${oc.autoSuggestJewels}" aria-label="Sugerir joias"></button>
+        </div>
+        <div class="opt-item">
+          <div><strong>Mostrar conversão Exalted / Divine</strong><small>Estimativas de preço no Trade e comparador</small></div>
+          <button type="button" class="sw-toggle" id="sw-orio-conv" role="switch" aria-checked="${oc.showConversions}" aria-label="Mostrar conversões"></button>
+        </div>
+      </div>
+
+      <div class="opt-group-title">Ações do Agente</div>
+      <div class="opt-group">
+        <div class="opt-item">
+          <div><strong>Copiar resumo da build</strong><small>Gera relatório pronto para colar ou compartilhar</small></div>
+          <button type="button" id="btn-orio-copy-audit" class="btn-sm">Copiar</button>
+        </div>
+        <div class="opt-item">
+          <div><strong>Limpar histórico do chat</strong><small>Remove mensagens atuais do Orio</small></div>
+          <button type="button" id="btn-orio-clear-hist" class="btn-sm danger-outline">Limpar</button>
+        </div>
+      </div>
     </div>
 
     <div id="stab-connections" role="tabpanel" ${ctx.tab !== "connections" ? "hidden" : ""}>
@@ -317,6 +397,7 @@ async function readPoBCode(raw: string, ctx: OptionsContext): Promise<void> {
     const xml = await decompressPoB(raw);
     const rec = store.active();
     const parsed = analyzePoBXml(xml, rec.char, rec.profile.resPenalty, rec.profile.ninjaUrl);
+    let autoAdded = 0;
     store.change(r => {
       r.char = parsed;
       const fromUrl = extractNameFromNinjaUrl(r.profile.ninjaUrl);
@@ -326,9 +407,12 @@ async function readPoBCode(raw: string, ctx: OptionsContext): Promise<void> {
         r.profile.name = fromUrl || (parsed.classe ? `${parsed.classe} Nv.${parsed.nivel}` : "Exilado");
       }
       r.profile.league = parsed.liga || r.profile.league;
+      const auto = autoDetectCampaignFromStats(parsed, r.quests);
+      r.quests = auto.updated;
+      autoAdded = auto.added;
       r.hist = [...r.hist, { nivel: parsed.nivel, vida: parsed.vida, dps: parsed.fullDps, source: "ninja" as const, data: parsed.data }].slice(-20);
     });
-    toast("Personagem atualizado via poe.ninja!", "ok");
+    toast(autoAdded ? `Atualizado via poe.ninja (+${autoAdded} marcos de campanha)!` : "Personagem atualizado via poe.ninja!", "ok");
     ctx.onAfterImport();
   } catch (err) {
     setInlineMsg("fst", err instanceof Error ? err.message : "Erro ao ler código PoB.", "err");
@@ -338,6 +422,21 @@ async function readPoBCode(raw: string, ctx: OptionsContext): Promise<void> {
 export function bindOptionsEvents(ctx: OptionsContext): void {
   const host = byId("p-sys");
   if (!host) return;
+
+  host.addEventListener("change", e => {
+    const target = e.target as HTMLSelectElement;
+    if (target.id === "orio-cfg-mode") {
+      store.setState(s => { s.orio.defaultMode = target.value === "gemini" ? "gemini" : "local"; });
+      return;
+    }
+    if (target.id === "orio-cfg-persona") {
+      store.setState(s => { s.orio.persona = target.value as OrioPersona; });
+      return;
+    }
+    if (target.id === "orio-cfg-budget") {
+      store.setState(s => { s.orio.defaultBudget = target.value as BudgetTier; });
+    }
+  });
 
   host.addEventListener("click", async e => {
     const target = e.target as HTMLElement;
@@ -351,6 +450,42 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
     if (target.id === "sw-gfx") { store.setState(s => { s.lite = !s.lite; }); return; }
     if (target.id === "sw-nav") { store.setState(s => { s.showNav = !s.showNav; }); return; }
     if (target.id === "sw-pt") { store.setState(s => { s.translateItems = !s.translateItems; }); return; }
+
+    // Agente Orio
+    if (target.id === "sw-orio-persist") {
+      const existing = orio.getSessionKey();
+      store.setState(s => { s.orio.persistKey = !s.orio.persistKey; });
+      if (existing) orio.setSessionKey(existing);
+      return;
+    }
+    if (target.id === "sw-orio-res") { store.setState(s => { s.orio.autoAlertRes = !s.orio.autoAlertRes; }); return; }
+    if (target.id === "sw-orio-gems") { store.setState(s => { s.orio.autoSuggestGems = !s.orio.autoSuggestGems; }); return; }
+    if (target.id === "sw-orio-jewels") { store.setState(s => { s.orio.autoSuggestJewels = !s.orio.autoSuggestJewels; }); return; }
+    if (target.id === "sw-orio-conv") { store.setState(s => { s.orio.showConversions = !s.orio.showConversions; }); return; }
+    if (target.id === "btn-orio-save-key") {
+      const k = byId<HTMLInputElement>("orio-cfg-key")?.value ?? "";
+      orio.setSessionKey(k);
+      toast(k.trim() ? "Chave Gemini salva!" : "Chave Gemini limpa.", k.trim() ? "ok" : "warn");
+      return;
+    }
+    if (target.id === "btn-orio-open-chat") {
+      byId<HTMLButtonElement>("orio-fab")?.click();
+      return;
+    }
+    if (target.id === "btn-orio-copy-audit") {
+      const report = orio.localReply("audit", store.state.orio.defaultBudget).text.replace(/\*\*/g, "");
+      navigator.clipboard?.writeText(report)
+        .then(() => toast("Resumo copiado!", "ok"))
+        .catch(() => toast("Não foi possível copiar.", "warn"));
+      return;
+    }
+    if (target.id === "btn-orio-clear-hist") {
+      orio.history = [];
+      const log = byId("orio-log");
+      if (log) log.innerHTML = "";
+      toast("Histórico do Orio limpo.", "ok");
+      return;
+    }
 
     // Atualização SW & Log
     if (target.id === "btn-install" && ctx.deferredInstall) { await ctx.deferredInstall(); return; }

@@ -2,10 +2,33 @@ export type Lang = "pt" | "en";
 export type Rarity = "UNIQUE" | "RARE" | "MAGIC" | "NORMAL";
 export type ViewId = "" | "char" | "gems" | "tree" | "buy" | "sys";
 export type CharTabId = "attrs" | "campaign";
-export type SysTabId = "options" | "connections" | "account";
+export type SysTabId = "options" | "agent" | "connections" | "account";
 export type QuestFilter = "all" | "pending" | "choices";
 export type BudgetTier = "budget" | "mid" | "endgame";
+export type OrioPersona = "direct" | "detailed" | "economist";
 export type DataSourceId = "ninja" | "ggg";
+export type CurrencyId = "exalted" | "divine" | "chaos" | "regal" | "alchemy" | "vaal";
+
+export interface EconomyRates {
+  divineToEx: number;
+  chaosToEx: number;
+  regalToEx: number;
+  alchemyToEx: number;
+  vaalToEx: number;
+  source: "default" | "poe.ninja" | "manual";
+  updatedAt: number;
+}
+
+export interface OrioConfig {
+  defaultMode: "local" | "gemini";
+  persistKey: boolean;
+  persona: OrioPersona;
+  defaultBudget: BudgetTier;
+  autoAlertRes: boolean;
+  autoSuggestGems: boolean;
+  autoSuggestJewels: boolean;
+  showConversions: boolean;
+}
 
 export interface ItemData {
   r: Rarity;
@@ -102,6 +125,7 @@ export interface QuestRewardDef {
 export interface QuestRewardState extends QuestRewardDef {
   done: boolean;
   selectedOption: string | null;
+  autoDetected?: boolean;
 }
 
 export interface CharacterStats {
@@ -117,6 +141,13 @@ export interface CharacterStats {
   escudo: number | null;
   evasao: number | null;
   armadura: number | null;
+  vidaRegen?: number | null;
+  manaRegen?: number | null;
+  esRegen?: number | null;
+  esRecharge?: number | null;
+  evadeChance?: number | null;
+  physMit?: number | null;
+  accuracy?: number | null;
   forca: number | null;
   destreza: number | null;
   intel: number | null;
@@ -188,6 +219,8 @@ export interface AppState {
   showNav: boolean;
   translateItems: boolean;
   heroModules: HeroModules;
+  orio: OrioConfig;
+  economy: EconomyRates;
   ggg: GggApiConfig;
   googleUser: GoogleUser | null;
   updatedAt: number;
@@ -201,7 +234,7 @@ export interface ActionLink {
 export interface OrioReply {
   text: string;
   links?: ActionLink[];
-  tag?: "audit" | "trade" | "res" | "buffs" | "gems" | "compare" | "gemini";
+  tag?: "audit" | "trade" | "res" | "buffs" | "gems" | "jewels" | "economy" | "compare" | "gemini";
   verdict?: "up" | "even" | "down";
 }
 

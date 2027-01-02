@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildDefaultQuests, CAMPAIGN_CATALOG, computeCampaignSummary, mergeCampaignDefaults } from "../src/data/campaign";
+import { autoDetectCampaignFromStats, buildDefaultQuests, CAMPAIGN_CATALOG, computeCampaignSummary, mergeCampaignDefaults } from "../src/data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../src/data/classes";
 import { formatCompactNumber, translateGemName, translatePtText } from "../src/data/i18n";
-import { buildTradeUrl, comparePastedItem, looksLikePastedItem, parseItemModStats, recommendSupportsForSkill } from "../src/services/orio";
+import { convertCurrency, DEFAULT_ECONOMY_RATES, estimateItemValue, parseCurrencyQuery } from "../src/services/economy";
+import { buildTradeUrl, comparePastedItem, looksLikePastedItem, parseItemModStats, recommendJewels, recommendSupportsForSkill } from "../src/services/orio";
 import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
 import { repoeCompatibleSupports, repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
 import { createEmptyChar, store } from "../src/services/store";
@@ -243,5 +244,56 @@ describe("repoe-fork/poe2 integration", () => {
     expect(reply.text).toContain("Spark + Pierce");
 
     setRepoeDataForTest({ items: null, gems: null, gemLinks: null, tree: null });
+  });
+});
+
+describe("Economy, Campaign Auto-Detect & Jewels Advisor (v4.5)", () => {
+  it("converts PoE2 currencies and parses natural language queries", () => {
+    const rates = { ...DEFAULT_ECONOMY_RATES, divineToEx: 150, chaosToEx: 5 };
+    expect(convertCurrency(2, "divine", "exalted", rates)).toBe(300);
+    expect(convertCurrency(300, "exalted", "divine", rates)).toBe(2);
+    expect(convertCurrency(10, "chaos", "exalted", rates)).toBe(50);
+
+    expect(parseCurrencyQuery("quanto vale 2 div em ex")).toEqual({ amount: 2, from: "divine", to: "exalted" });
+    expect(parseCurrencyQuery("150 ex em div")).toEqual({ amount: 150, from: "exalted", to: "divine" });
+
+    const est = estimateItemValue(
+      { r: "RARE", n: "Test Boots", b: "Silk Slippers", m: ["+90 to maximum Life", "+30% increased Movement Speed", "+40% to Fire Resistance"] },
+      "Boots",
+      rates
+    );
+    expect(est.maxEx).toBeGreaterThan(est.minEx);
+    expect(est.label).toContain("Ex");
+  });
+
+  it("auto-detects campaign milestones from character level, spirit and charm slots", () => {
+    const { updated, added } = autoDetectCampaignFromStats(
+      { nivel: 70, espirito: 100, passivas: 90, itens: { "Charm 3": {} }, hasData: true },
+      buildDefaultQuests()
+    );
+    expect(added).toBeGreaterThan(15);
+    expect(updated.find(q => q.id === "a1_cold")?.done).toBe(true);
+    expect(updated.find(q => q.id === "a2_relics")?.done).toBe(true);
+    expect(updated.find(q => q.id === "a5_spirit")?.autoDetected).toBe(true);
+    // Escolhas exclusivas ficam abertas para confirmação do jogador
+    expect(updated.find(q => q.id === "a3_venom")?.done).toBe(false);
+  });
+
+  it("generates jewel upgrade suggestions with Trade2 link", () => {
+    store.active().char = {
+      ...createEmptyChar(),
+      hasData: true,
+      classe: "Invoker",
+      nivel: 85,
+      fogo: 65,
+      gelo: 75,
+      raio: 75,
+      joias: [{ r: "RARE", n: "Emerald 1", b: "Emerald", m: ["+10% increased Attack Speed"] }]
+    };
+    const reply = recommendJewels("budget");
+    expect(reply.tag).toBe("jewels");
+    expect(reply.text).toContain("Emerald");
+    expect(reply.text).toContain("Resistência Elemental");
+    expect(reply.links?.[0].url).toContain("jewel");
   });
 });

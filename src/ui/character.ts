@@ -1,4 +1,4 @@
-import { ACT_META, computeCampaignSummary } from "../data/campaign";
+import { ACT_META, autoDetectCampaignFromStats, computeCampaignSummary } from "../data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../data/classes";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
@@ -12,6 +12,19 @@ export interface CharacterUiState {
   selectedAct: number;
 }
 
+function estimateEvadePct(evasion: number | null, level: number | null): number | null {
+  if (evasion === null || evasion <= 0) return null;
+  const lv = Math.max(1, level ?? 70);
+  const atk = lv * 14 + 120;
+  return clamp(Math.round((1 - atk / (atk + Math.pow(evasion / 5, 0.85) * 4)) * 100), 5, 90);
+}
+
+function estimatePhysMit(armour: number | null, level: number | null): number | null {
+  if (armour === null || armour <= 0) return null;
+  const hit = Math.max(150, (level ?? 70) * 18);
+  return clamp(Math.round((armour / (armour + 5 * hit)) * 100), 1, 90);
+}
+
 export function renderCharacter(ui: CharacterUiState): void {
   const host = byId("p-char");
   if (!host) return;
@@ -23,7 +36,6 @@ export function renderCharacter(ui: CharacterUiState): void {
   const camp = computeCampaignSummary(rec.quests);
   const pen = Number.isFinite(Number(prof.resPenalty)) ? Number(prof.resPenalty) : 0;
   const eff = (v: number | null) => (v !== null ? v + pen : null);
-  const itArr = Object.values(c.itens);
   const profiles = store.state.profiles;
   const classMeta = resolveClassMeta(c.classe, c.baseClasse);
   const classLabel = formatClassLabel(classMeta, lang);
@@ -31,25 +43,52 @@ export function renderCharacter(ui: CharacterUiState): void {
   const head = `
     <div class="subpage-head">
       ${backHudBtn(tr(lang, "backHud"))}
-      <h2>⚔️ ${esc(tr(lang, "char"))}</h2>
+      <h2>${uiIc(classMeta.iconKey || "user")} ${esc(tr(lang, "char"))}</h2>
     </div>
     <div class="sub-tabs" role="tablist">
-      <button type="button" role="tab" data-ctab="attrs" aria-pressed="${ui.tab === "attrs"}">📊 ${esc(tr(lang, "attrsTab"))}</button>
-      <button type="button" role="tab" data-ctab="campaign" aria-pressed="${ui.tab === "campaign"}">🏆 ${esc(tr(lang, "campTab"))} (${camp.pct}%)</button>
+      <button type="button" role="tab" data-ctab="attrs" aria-pressed="${ui.tab === "attrs"}">${uiIc("scroll")}<span>${esc(tr(lang, "attrsTab"))}</span></button>
+      <button type="button" role="tab" data-ctab="campaign" aria-pressed="${ui.tab === "campaign"}">${uiIc("trophy")}<span>${esc(tr(lang, "campTab"))} (${camp.pct}%)</span></button>
     </div>
   `;
 
   if (ui.tab === "attrs") {
-    const resRows: [string, string, number | null, number | null, string, number][] = [
-      [tr(lang, "fire"), "fire", c.fogo, eff(c.fogo), "var(--fire)", 75],
-      [tr(lang, "cold"), "cold", c.gelo, eff(c.gelo), "var(--cold)", 75],
-      [tr(lang, "light"), "light", c.raio, eff(c.raio), "var(--light)", 75],
-      [tr(lang, "chaos"), "chaos", c.caos, eff(c.caos), "var(--chaos)", 30]
+    const vidaRegenTxt = c.vidaRegen !== null && c.vidaRegen !== undefined
+      ? `${c.vidaRegen.toFixed(1)}/s`
+      : (c.vida ? `~${Math.round(c.vida * 0.015)}/s est.` : "Regen: –");
+    const esSubTxt = c.esRegen
+      ? `${c.esRegen.toFixed(1)}/s regen`
+      : (c.esRecharge ? `${c.esRecharge.toFixed(0)}/s recarga` : (c.escudo ? `~${Math.round(c.escudo * 0.125)}/s recarga` : "Recarga: –"));
+    const manaSubTxt = c.manaRegen !== null && c.manaRegen !== undefined
+      ? `${c.manaRegen.toFixed(1)}/s`
+      : (c.mana ? `~${Math.round(c.mana * 0.04)}/s base` : "Regen: –");
+    const evaPct = c.evadeChance ?? estimateEvadePct(c.evasao, c.nivel);
+    const armPct = c.physMit ?? estimatePhysMit(c.armadura, c.nivel);
+    const strBonus = c.forca !== null ? `+${c.forca * 2} Vida máx.` : "Vida máx. (+2/Força)";
+    const dexBonus = c.destreza !== null ? `+${c.destreza * 5} Precisão` : "Precisão (+5/Destreza)";
+    const intBonus = c.intel !== null ? `+${c.intel * 2} Mana máx.` : "Mana máx. (+2/Int.)";
+
+    const resRows: Array<{ label: string; ico: string; raw: number | null; effVal: number | null; col: string; cap: number }> = [
+      { label: tr(lang, "fire"), ico: "fire", raw: c.fogo, effVal: eff(c.fogo), col: "var(--fire)", cap: 75 },
+      { label: tr(lang, "cold"), ico: "cold", raw: c.gelo, effVal: eff(c.gelo), col: "var(--cold)", cap: 75 },
+      { label: tr(lang, "light"), ico: "light", raw: c.raio, effVal: eff(c.raio), col: "var(--light)", cap: 75 },
+      { label: tr(lang, "chaos"), ico: "chaos", raw: c.caos, effVal: eff(c.caos), col: "var(--chaos)", cap: 30 }
     ];
-    const allCapped = resRows.slice(0, 3).every(r => r[3] !== null && r[3] >= 75);
+    const allCapped = resRows.slice(0, 3).every(r => r.effVal !== null && r.effVal >= 75);
+
+    const statCards = [
+      { key: "life", ico: "heart", col: "var(--life)", label: tr(lang, "life"), val: c.vida ?? "–", sub: vidaRegenTxt },
+      { key: "es", ico: "es", col: "var(--es)", label: tr(lang, "es"), val: c.escudo ?? "–", sub: esSubTxt },
+      { key: "mana", ico: "drop", col: "#5a9cff", label: tr(lang, "mana"), val: c.mana ?? "–", sub: manaSubTxt },
+      { key: "eva", ico: "evasion", col: "var(--eva)", label: tr(lang, "evasion"), val: c.evasao ?? "–", sub: evaPct !== null ? `${evaPct}% desvio est.` : "Sem desvio" },
+      { key: "arm", ico: "armour", col: "var(--gold)", label: tr(lang, "armour"), val: c.armadura ?? "–", sub: armPct !== null ? `${armPct}% red. física` : "Sem redução" },
+      { key: "spirit", ico: "spirit", col: "#c59bff", label: tr(lang, "spirit"), val: c.espirito ?? "–", sub: `+${camp.spirit} da campanha` },
+      { key: "str", ico: "str", col: "#f08060", label: tr(lang, "str"), val: c.forca ?? "–", sub: strBonus },
+      { key: "dex", ico: "dex", col: "#66e09a", label: tr(lang, "dex"), val: c.destreza ?? "–", sub: dexBonus },
+      { key: "int", ico: "int", col: "#69baff", label: tr(lang, "int"), val: c.intel ?? "–", sub: intBonus }
+    ];
 
     host.innerHTML = `${head}
-      <section>
+      <section class="char-banner-card">
         <div class="char-banner">
           <div class="hero-crest ${c.hasData ? "active" : ""}">
             ${uiIc(c.hasData ? classMeta.iconKey : "user")}
@@ -62,59 +101,58 @@ export function renderCharacter(ui: CharacterUiState): void {
           <button type="button" class="btn-xs" data-new-prof>+ Novo</button>
         </div>
         ${profiles.length > 1 ? `
-          <div class="hero-profile-bar">
+          <div class="hero-profile-bar" style="margin-bottom:0">
             ${uiIc("user")}
             <select id="char-prof-sel" aria-label="Trocar personagem">
-              ${profiles.map(p => `<option value="${esc(p.id)}" ${p.id === store.state.activeProfileId ? "selected" : ""}>${esc(p.profile.name)} (Nv.${esc(p.char.nivel ?? "–")})</option>`).join("")}
+              ${profiles.map(p => `<option value="${esc(p.id)}" ${p.id === store.state.activeProfileId ? "selected" : ""}>${esc(p.profile.name)} (${tr(lang, "levelShort")}${esc(p.char.nivel ?? "–")})</option>`).join("")}
             </select>
             <button type="button" class="btn-xs danger-outline" id="btn-del-prof" title="Excluir este perfil">🗑</button>
           </div>` : ""}
-        <details class="opt-sub-acc">
-          <summary>✏️ Editar dados do personagem / link poe.ninja</summary>
-          <div class="stack" style="margin-top:8px">
-            <div class="field"><label for="cp-name">Nome do personagem</label><input id="cp-name" value="${esc(prof.name)}"></div>
-            <div class="field"><label for="cp-league">Liga (Trade2)</label><input id="cp-league" value="${esc(prof.league || DEFAULT_LEAGUE)}"></div>
-            <div class="field"><label for="cp-url">Link do poe.ninja</label><input id="cp-url" value="${esc(prof.ninjaUrl)}" placeholder="https://poe.ninja/pt-br/poe2/..."></div>
-            <div class="row"><button type="button" id="cp-save" class="btn-sm btn-primary">Salvar dados</button></div>
-          </div>
-        </details>
       </section>
 
       <section>
-        <h2>${esc(tr(lang, "defenses"))} &amp; Recursos</h2>
-        <div class="tiles">
-          <div class="tile">${uiIc("heart")}<b>${esc(c.vida ?? "–")}</b><span>${esc(tr(lang, "life"))}</span></div>
-          <div class="tile">${uiIc("es")}<b>${esc(c.escudo ?? "–")}</b><span>${esc(tr(lang, "es"))}</span></div>
-          <div class="tile">${uiIc("drop")}<b>${esc(c.mana ?? "–")}</b><span>${esc(tr(lang, "mana"))}</span></div>
-          <div class="tile">${uiIc("evasion")}<b>${esc(c.evasao ?? "–")}</b><span>${esc(tr(lang, "evasion"))}</span></div>
-          <div class="tile">${uiIc("armour")}<b>${esc(c.armadura ?? "–")}</b><span>${esc(tr(lang, "armour"))}</span></div>
-          <div class="tile">${uiIc("spirit")}<b>${esc(c.espirito ?? "–")}</b><span>${esc(tr(lang, "spirit"))}</span></div>
+        <div class="sec-head-row">
+          <h2>${uiIc("shield")} ${esc(tr(lang, "defsAndAttrs"))}</h2>
+          ${c.fullDps ? `<span class="badge ok">DPS ${c.fullDps.toLocaleString("pt-BR")}</span>` : ""}
         </div>
-      </section>
-
-      <section>
-        <h2>${esc(tr(lang, "attrsTab"))} &amp; Build</h2>
-        <div class="tiles">
-          <div class="tile">${uiIc("str")}<b>${esc(c.forca ?? "–")}</b><span>${esc(tr(lang, "str"))}</span></div>
-          <div class="tile">${uiIc("dex")}<b>${esc(c.destreza ?? "–")}</b><span>${esc(tr(lang, "dex"))}</span></div>
-          <div class="tile">${uiIc("int")}<b>${esc(c.intel ?? "–")}</b><span>${esc(tr(lang, "int"))}</span></div>
-          <div class="tile">${uiIc("star")}<b>${esc(c.passivas ?? "–")}</b><span>${esc(tr(lang, "passives"))}</span></div>
-          <div class="tile">${uiIc("body")}<b>${itArr.length}</b><span>${esc(tr(lang, "items"))}</span></div>
-          <div class="tile">${uiIc("amu")}<b>${itArr.filter(x => x.r === "UNIQUE").length}</b><span>${esc(tr(lang, "uniques"))}</span></div>
-        </div>
-      </section>
-
-      <section>
-        <h2>${esc(tr(lang, "resists"))} <span class="badge ${allCapped ? "ok" : "warn"}">${esc(tr(lang, "penalty"))}: ${esc(pen)}%</span></h2>
-        <div class="res-grid">
-          ${resRows.map(([n, ico, raw, fin, col, cap]) => `
-            <div class="res-card ${fin !== null && fin < cap ? "bad" : ""}" style="--c:${col}">
-              ${uiIc(ico)}
-              <div>
-                <b>${fin !== null ? `${esc(fin)}%` : "–"}</b>
-                <small>${esc(n)} · ${esc(tr(lang, "base"))} ${raw !== null ? `${esc(raw)}%` : "–"} · ${esc(tr(lang, "goal"))} ${cap}%</small>
+        <div class="stat-rich-grid">
+          ${statCards.map(s => `
+            <div class="stat-rich-card" style="--sc:${s.col}">
+              <div class="src-ico">${uiIc(s.ico)}</div>
+              <div class="src-body">
+                <div class="src-top"><span>${esc(s.label)}</span><b>${esc(s.val)}</b></div>
+                <small>${esc(s.sub)}</small>
               </div>
             </div>`).join("")}
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head-row">
+          <h2>${uiIc("fire")} ${esc(tr(lang, "resists"))}</h2>
+          <span class="badge ${allCapped ? "ok" : "warn"}">${allCapped ? "Elementais no cap" : `${esc(tr(lang, "penalty"))}: ${esc(pen)}%`}</span>
+        </div>
+        <div class="res-detailed-grid">
+          ${resRows.map(r => {
+            const pct = r.effVal !== null ? clamp((r.effVal / r.cap) * 100, 0, 100) : 0;
+            const diff = r.effVal !== null ? r.effVal - r.cap : null;
+            const bad = diff !== null && diff < 0;
+            const statusLbl = diff === null
+              ? "Sem leitura"
+              : (diff < 0 ? `Faltam ${Math.abs(diff)}%` : (diff > 0 ? `Cap (+${diff}% extra)` : "Cap exato!"));
+            return `
+              <div class="res-det-card ${bad ? "bad" : (diff !== null && diff >= 0 ? "ok" : "")}" style="--c:${r.col}">
+                <div class="res-det-head">
+                  <span class="res-det-name">${uiIc(r.ico)} ${esc(r.label)}</span>
+                  <strong>${r.effVal !== null ? `${esc(r.effVal)}%` : "–"}</strong>
+                </div>
+                <div class="res-bar-track"><div class="res-bar-fill" style="width:${pct}%"></div></div>
+                <div class="res-det-foot">
+                  <span>Base ${r.raw !== null ? `${esc(r.raw)}%` : "–"} · Pen. ${esc(pen)}% · Meta ${r.cap}%</span>
+                  <b class="${bad ? "txt-err" : "txt-ok"}">${esc(statusLbl)}</b>
+                </div>
+              </div>`;
+          }).join("")}
         </div>
         <div class="pen-control">
           <span>Ajuste de penalidade (atos):</span>
@@ -125,46 +163,39 @@ export function renderCharacter(ui: CharacterUiState): void {
             <button type="button" data-pen-set="0">0%</button>
           </div>
         </div>
-      </section>
-
-      <section>
-        <h2>${esc(tr(lang, "ascTitle"))}</h2>
-        ${rec.asc.length
-          ? rec.asc.map(a => `
-            <div class="asc-card">
-              <div class="asc-ico">${uiIc(a.icon || "star")}</div>
-              <div class="asc-body">
-                <div class="asc-head"><strong>${esc(a.name)}</strong><span class="badge">${esc(tr(lang, "ascTag"))}</span></div>
-                ${a.effects.map(ef => `<p class="asc-eff">${esc(ef)}</p>`).join("")}
-              </div>
-            </div>`).join("")
-          : `<p class="mut" style="margin:4px 0">As passivas de ascendência aparecem após importar seu código PoB ou JSON. <a href="${esc(prof.ninjaUrl || "https://poe.ninja/pt-br/poe2/")}" target="_blank" rel="noopener">${esc(tr(lang, "openNinja"))}</a></p>`}
+        ${!allCapped ? `
+          <div class="row" style="margin-top:8px">
+            <button type="button" class="btn-xs btn-primary" data-ask-orio="res">✦ Orio: como fechar resistências</button>
+          </div>` : ""}
       </section>
     `;
     return;
   }
 
   // Sub-aba Campanha & Buffs (%)
-  const ascPct = c.ascPoints !== null ? clamp(Math.round((c.ascPoints / 8) * 100), 0, 100) : clamp(rec.asc.length * 25, 0, 100);
-  const ascLbl = c.ascPoints !== null ? `${c.ascPoints}/8 pts` : `${rec.asc.length}/4 nós`;
   const actNum = ACT_META[ui.selectedAct] ? ui.selectedAct : 1;
   const actData = camp.byAct[actNum];
   const meta = ACT_META[actNum];
   const qFilter: QuestFilter = store.state.questFilter;
   const visible = actData.items.filter(q => qFilter === "pending" ? !q.done : qFilter === "choices" ? Boolean(q.choice) : true);
+  const autoCount = rec.quests.filter(q => q.done && q.autoDetected).length;
 
   host.innerHTML = `${head}
     <section>
-      <div class="camp-summary-grid">
+      <div class="sec-head-row">
+        <h2 style="margin:0">${uiIc("trophy")} Progresso da Campanha</h2>
+        <button type="button" class="btn-xs btn-primary" id="btn-auto-campaign">⚡ Detectar pelo DB</button>
+      </div>
+      <div class="camp-summary-grid" style="margin-top:8px">
         <div class="camp-kpi">
           <div class="camp-kpi-top"><span>Campanha Total</span><span>${camp.totalDone}/${camp.total}</span></div>
           <b>${camp.pct}%</b>
           <div class="prog-track" style="margin-top:6px"><div class="prog-fill" style="width:${camp.pct}%"></div></div>
         </div>
         <div class="camp-kpi">
-          <div class="camp-kpi-top"><span>Ascendência</span><span>${esc(ascLbl)}</span></div>
-          <b>${ascPct}%</b>
-          <div class="prog-track" style="margin-top:6px"><div class="prog-fill" style="width:${ascPct}%"></div></div>
+          <div class="camp-kpi-top"><span>Auto-detectados</span><span>${c.hasData ? `Nv.${c.nivel ?? "–"}` : "Sem ficha"}</span></div>
+          <b>${autoCount}</b>
+          <small class="mut" style="font-size:.72rem">Sincronizado ao importar PoB/JSON</small>
         </div>
       </div>
       <h3>Buffs permanentes adquiridos</h3>
@@ -182,7 +213,7 @@ export function renderCharacter(ui: CharacterUiState): void {
     </section>
 
     <section>
-      <h2>Progresso por Ato <span class="badge">Toque em um ato</span></h2>
+      <h2>Atos &amp; Missões <span class="badge">Toque em um ato</span></h2>
       <div class="act-grid">
         ${Object.keys(ACT_META).map(Number).map(num => {
           const m = ACT_META[num];
@@ -221,14 +252,14 @@ export function renderCharacter(ui: CharacterUiState): void {
               <input type="checkbox" data-qid="${esc(q.id)}" ${q.done ? "checked" : ""} aria-label="${esc(q.name)}">
               <div class="q-info">
                 <div class="q-sub">${esc(q.loc)}</div>
-                <div class="q-name">${esc(lang === "en" ? q.nameEn : q.name)} ${q.done ? `<span class="badge ok">✓</span>` : ""}</div>
+                <div class="q-name">${esc(lang === "en" ? q.nameEn : q.name)} ${q.done ? `<span class="badge ok">✓</span>` : ""} ${q.autoDetected && q.done ? `<span class="badge gold">Auto</span>` : ""}</div>
                 <div class="q-eff">${esc(q.eff)}</div>
                 ${q.options ? `<select class="q-choice-sel" data-qopt="${esc(q.id)}" aria-label="${esc(q.name)}">${q.options.map(o => `<option value="${esc(o.id)}" ${q.selectedOption === o.id ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>` : ""}
               </div>
             </div>`).join("")
           : `<p class="mut" style="margin:6px 0">Nenhum item neste filtro.</p>`}
         <p class="opt-hint" style="text-align:left;margin-top:8px">
-          Importar automaticamente do poe.ninja? <button type="button" class="inline-link" data-open-view="sys" data-open-tab="connections">🔌 ${esc(tr(lang, "sources"))}</button>
+          As escolhas exclusivas (Tatuagens, Tônico Venenoso, Lição Karui) ficam abertas para você confirmar ou colar o texto em <button type="button" class="inline-link" data-open-view="sys" data-open-tab="connections">🔌 ${esc(tr(lang, "sources"))}</button>.
         </p>
       </div>
     </section>
@@ -269,7 +300,18 @@ export function bindCharacterEvents(ui: CharacterUiState, onSwitch: () => void):
     if (actAll?.dataset.actAll) {
       const aNum = Number(actAll.dataset.actAll);
       const val = actAll.dataset.val === "1";
-      store.change(rec => { rec.quests = rec.quests.map(q => q.act === aNum ? { ...q, done: val } : q); });
+      store.change(rec => { rec.quests = rec.quests.map(q => q.act === aNum ? { ...q, done: val, autoDetected: false } : q); });
+      return;
+    }
+    if (target.closest("#btn-auto-campaign")) {
+      const rec = store.active();
+      if (!rec.char.hasData) {
+        toast("Importe sua ficha primeiro em Fontes.", "warn");
+        return;
+      }
+      const { updated, added } = autoDetectCampaignFromStats(rec.char, rec.quests);
+      store.change(r => { r.quests = updated; });
+      toast(added ? `${added} marco(s) detectado(s) automaticamente!` : "Todos os marcos compatíveis já estão marcados!", "ok");
       return;
     }
     const pDelta = target.closest<HTMLElement>("[data-pen-delta]");
@@ -281,19 +323,6 @@ export function bindCharacterEvents(ui: CharacterUiState, onSwitch: () => void):
     const pSet = target.closest<HTMLElement>("[data-pen-set]");
     if (pSet?.dataset.penSet !== undefined) {
       store.change(rec => { rec.profile.resPenalty = clamp(Number(pSet.dataset.penSet), -100, 0); });
-      return;
-    }
-    if (target.id === "cp-save") {
-      const nm = byId<HTMLInputElement>("cp-name")?.value.trim() || "Exilado";
-      const lg = byId<HTMLInputElement>("cp-league")?.value.trim() || DEFAULT_LEAGUE;
-      const url = byId<HTMLInputElement>("cp-url")?.value.trim() ?? "";
-      store.change(rec => {
-        rec.profile.name = nm;
-        rec.profile.league = lg;
-        rec.profile.ninjaUrl = url;
-        rec.char.liga = lg;
-      });
-      toast("Dados do personagem salvos!", "ok");
       return;
     }
     if (target.id === "btn-del-prof") {
@@ -315,14 +344,14 @@ export function bindCharacterEvents(ui: CharacterUiState, onSwitch: () => void):
       const qid = target.dataset.qid;
       const checked = (target as HTMLInputElement).checked;
       store.change(rec => {
-        rec.quests = rec.quests.map(q => q.id === qid ? { ...q, done: checked } : q);
+        rec.quests = rec.quests.map(q => q.id === qid ? { ...q, done: checked, autoDetected: false } : q);
       });
       return;
     }
     if (target.dataset.qopt) {
       const qopt = target.dataset.qopt;
       store.change(rec => {
-        rec.quests = rec.quests.map(q => q.id === qopt ? { ...q, selectedOption: target.value, done: true } : q);
+        rec.quests = rec.quests.map(q => q.id === qopt ? { ...q, selectedOption: target.value, done: true, autoDetected: false } : q);
       });
     }
   });
