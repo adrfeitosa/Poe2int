@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.6.2";
-export const APP_SW_CACHE = "exilio-v4.6.2";
+export const APP_VERSION = "v4.7.0";
+export const APP_SW_CACHE = "exilio-v4.7.0";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,22 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.6.2",
+    ver: "v4.7.0",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Android: barra de status e navegação escuras (#0a0d14) com texto claro e safe-area corrigida.",
+      "Equipamentos: ícones de afixos agora aparecem diretamente sobre cada peça, com barra de filtros (pinça) e opções de posição (direita/esquerda/topo/base) e direção (lista/linha).",
+      "Árvore: removido o card 'Árvore das Passivas'; Ascendência exibe apenas nós que você possui com ícones e descrições PT-BR do DB, em cards retráteis.",
+      "Gemas: reforços em algarismos romanos (Tier I–V), descrições completas do DB e sincronização automática com o Orio ao expandir uma gema.",
+      "Personagem: removida a faixa de DPS da Ficha.",
+      "Opções compactas em todas as 4 abas: Fontes com mini-badges de LED, poe.ninja focado em PoB, Path of Exile focado em Conta GGG (com aviso claro para perfis privados/HTTP 401/403) e autorizações na aba Conta.",
+      "Orio reformulado: fim de duplicações e auditoria repetida, foco em melhorias diretas com valores estimados (sem forçar links do Trade oficial)."
+    ]
+  },
+  {
+    ver: "v4.6.2",
+    date: "02/01/2027",
     items: [
       "Ícone & splash personalizados do Exílio gerados em todas as densidades Android (mdpi a xxxhdpi) com fundo escuro #0E1018.",
       "Corrigido build automático do APK no GitHub Actions (`.github/workflows/build-apk.yml`): usa Android SDK 36 pré-instalado no runner em vez do pacote legado `tools`.",

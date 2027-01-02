@@ -2,10 +2,10 @@ import { resolveClassMeta } from "../data/classes";
 import { translatePtText, tr } from "../data/i18n";
 import { ART_SVGS, artIc, uiIc } from "../data/icons";
 import { RARITY_COLOR, SLOTS } from "../data/slots";
-import { buildTradeUrl, parseItemModStats, TRADE_CATEGORIES } from "../services/orio";
+import { parseItemModStats } from "../services/orio";
 import { repoeItemIcon } from "../services/repoe";
 import { store } from "../services/store";
-import type { ItemData } from "../types";
+import type { GearOverlayConfig, ItemData } from "../types";
 import { byId, esc } from "./dom";
 
 export interface GearSlotEntry {
@@ -64,11 +64,41 @@ function getResBadges(item: ItemData): Array<{ key: string; ico: string; col: st
   return out;
 }
 
-function slotResDotsHtml(item: ItemData | null): string {
-  if (!item) return "";
-  const list = getResBadges(item);
-  if (!list.length) return "";
-  return `<span class="slot-res-dots" aria-hidden="true">${list.map(r => `<i style="background:${r.col}" title="${r.label} +${r.val}%"></i>`).join("")}</span>`;
+// Ícones principais sobrepostos na peça de equipamento, respeitando toggles, posição e direção configurados pelo usuário
+function slotOverlayHtml(item: ItemData | null, cfg: GearOverlayConfig): string {
+  if (!item || !item.m?.length) return "";
+  const s = parseItemModStats(item.m);
+  const icons: Array<{ ico: string; col: string; title: string }> = [];
+
+  if (cfg.res) {
+    if (s.fire > 0) icons.push({ ico: "fire", col: "var(--fire)", title: `Fogo +${s.fire}%` });
+    if (s.cold > 0) icons.push({ ico: "cold", col: "var(--cold)", title: `Gelo +${s.cold}%` });
+    if (s.light > 0) icons.push({ ico: "light", col: "var(--light)", title: `Raio +${s.light}%` });
+    if (s.chaos > 0) icons.push({ ico: "chaos", col: "var(--chaos)", title: `Caos +${s.chaos}%` });
+  }
+  if (cfg.life) {
+    if (s.life > 0) icons.push({ ico: "heart", col: "var(--life)", title: `Vida +${s.life}` });
+    if (s.es > 0) icons.push({ ico: "es", col: "var(--es)", title: `ES +${s.es}` });
+  }
+  if (cfg.attr) {
+    if (s.spirit > 0) icons.push({ ico: "spirit", col: "#c59bff", title: `Espírito +${s.spirit}` });
+    if (s.str > 0) icons.push({ ico: "str", col: "#f08060", title: `Força +${s.str}` });
+    if (s.dex > 0) icons.push({ ico: "dex", col: "#66e09a", title: `Destreza +${s.dex}` });
+    if (s.int > 0) icons.push({ ico: "int", col: "#69baff", title: `Inteligência +${s.int}` });
+  }
+  if (cfg.speed) {
+    if (s.ms > 0) icons.push({ ico: "boot", col: "#6ee7b7", title: `Mov. +${s.ms}%` });
+    if (s.speed > 0) icons.push({ ico: "dex", col: "#38bdf8", title: `Veloc. +${s.speed}%` });
+  }
+  if (cfg.dmg) {
+    if (s.crit > 0) icons.push({ ico: "spark", col: "#fde047", title: `Crítico +${s.crit}%` });
+    else if (item.m.some(m => /damage|dano/i.test(m))) icons.push({ ico: "wp", col: "#f59e0b", title: "Dano" });
+  }
+
+  if (!icons.length) return "";
+  // Limita a 4 ícones visuais limpos para nunca cobrir a arte do item
+  const shown = icons.slice(0, 4);
+  return `<span class="slot-ov pos-${cfg.pos} dir-${cfg.dir}" aria-hidden="true">${shown.map(ic => `<span class="sov-i" style="--ic:${ic.col}" title="${esc(ic.title)}">${uiIc(ic.ico)}</span>`).join("")}</span>`;
 }
 
 // Prioridade: ícone oficial da API GGG -> ícone .webp de repoe-fork/poe2 -> arte SVG offline
@@ -121,13 +151,14 @@ export function renderGear(ui: GearUiState): void {
   const it = rec.char.itens;
   const isPt = lang === "pt" && store.state.translateItems;
   const classMeta = resolveClassMeta(rec.char.classe, rec.char.baseClasse);
+  const ov = store.state.gearOverlay;
   ui.entries = [];
 
   const pushBtn = (slotKey: string, item: ItemData | null, icon: string, label: string, style = "", extraClass = ""): string => {
     const idx = ui.entries.push({ slotKey, label, item, icon }) - 1;
     const color = item ? RARITY_COLOR[item.r] : "#888";
     const nm = item ? (isPt ? translatePtText(item.n) : item.n) : "";
-    return `<button type="button" class="slot ${extraClass} ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon, slotKey)}${slotResDotsHtml(item)}</button>`;
+    return `<button type="button" class="slot ${extraClass} ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon, slotKey)}${slotOverlayHtml(item, ov)}</button>`;
   };
 
   const dollHtml = Object.entries(SLOTS).map(([k, cfg]) => {
@@ -189,9 +220,6 @@ export function renderGear(ui: GearUiState): void {
       const color = RARITY_COLOR[item.r];
       const nm = isPt ? translatePtText(item.n) : item.n;
       const base = item.b ? (isPt ? translatePtText(item.b) : item.b) : "";
-      const cleanSlot = selected.slotKey.replace(" Swap", "");
-      const tradeSlot = TRADE_CATEGORIES[cleanSlot] ? cleanSlot : "Ring";
-      const tradeUrl = buildTradeUrl(tradeSlot, rec.profile.league, "budget");
       const resBadges = getResBadges(item);
       const resStripHtml = resBadges.length
         ? `<div class="det-res-strip" aria-label="Resistências do item">
@@ -212,21 +240,31 @@ export function renderGear(ui: GearUiState): void {
           const text = isPt ? translatePtText(m) : m;
           const af = classifyAffix(text);
           return `<li style="--mc:${af.col}"><span class="mod-ico">${uiIc(af.ico)}</span><span class="mod-txt">${esc(text)}</span></li>`;
-        }).join("")}</ul>
-        <div class="det-actions">
-          <a class="btn-xs btn-link" href="${esc(tradeUrl)}" target="_blank" rel="noopener">${esc(tr(lang, "upgradesTrade"))}</a>
-          <button type="button" class="btn-xs" data-ask-orio="trade">${esc(tr(lang, "askOrio"))}</button>
-        </div>`;
+        }).join("")}</ul>`;
     }
   }
+
+  // Barra compacta (pinça) para escolher quais ícones aparecem por cima das peças sem abrir outra aba
+  const ovPills: Array<[keyof Pick<GearOverlayConfig, "res" | "life" | "attr" | "speed" | "dmg">, string]> = [
+    ["res", "Resist."],
+    ["life", "Vida/ES"],
+    ["attr", "Atrib."],
+    ["speed", "Veloc."],
+    ["dmg", "Dano"]
+  ];
 
   host.innerHTML = `
     <div class="sec-head-row">
       <h2>${esc(tr(lang, "gear"))}</h2>
+      <div class="sw" style="margin:0">
+        <button type="button" data-gear-set="1" aria-pressed="${ui.set === 1}">I</button>
+        <button type="button" data-gear-set="2" aria-pressed="${ui.set === 2}">II</button>
+      </div>
     </div>
-    <div class="sw">
-      <button type="button" data-gear-set="1" aria-pressed="${ui.set === 1}">I</button>
-      <button type="button" data-gear-set="2" aria-pressed="${ui.set === 2}">II</button>
+    <div class="gear-ov-bar" aria-label="Mostrar ícones sobre os itens">
+      ${ovPills.map(([k, lbl]) =>
+        `<button type="button" class="ov-pill" data-gov-toggle="${k}" aria-pressed="${ov[k]}">${ov[k] ? "✓ " : ""}${lbl}</button>`
+      ).join("")}
     </div>
     <div id="eq">
       <div class="doll">${dollHtml}</div>

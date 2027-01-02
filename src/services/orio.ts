@@ -1,10 +1,10 @@
 import { computeCampaignSummary, formatActLabel } from "../data/campaign";
 import { formatCompactNumber, translateGemName } from "../data/i18n";
 import { DEFAULT_LEAGUE } from "../data/slots";
-import type { ActionLink, BudgetTier, CharacterStats, GoalPreset, ItemData, OrioMessage, OrioReply } from "../types";
-import { convertCurrency, CURRENCY_META, DEFAULT_FARM_EX_PER_HOUR, estimateItemValue, formatCurrencyAmount, formatExWithDiv, formatFarmTime, parseCurrencyQuery } from "./economy";
+import type { BudgetTier, CharacterStats, GoalPreset, ItemData, OrioMessage, OrioReply } from "../types";
+import { convertCurrency, CURRENCY_META, DEFAULT_ECONOMY_RATES, DEFAULT_FARM_EX_PER_HOUR, estimateItemValue, fetchNinjaEconomyRates, formatCurrencyAmount, formatExWithDiv, formatFarmTime, parseCurrencyQuery } from "./economy";
 import { generateBuildFilter } from "./filter-gen";
-import { searchKnowledge } from "./knowledge";
+import { recommendBasesForSlot, searchKnowledge } from "./knowledge";
 import { parseItemText } from "./parser";
 import { repoeCompatibleSupports, repoeGemLink } from "./repoe";
 import { store } from "./store";
@@ -359,6 +359,15 @@ export const COMMUNITY_GEM_COMBOS: Record<string, CommunityCombo> = {
   }
 };
 
+function classifySupportFocus(name: string, desc: string): "dano" | "area" | "speed" | "crit" | "util" {
+  const txt = `${name} ${desc}`.toLowerCase();
+  if (/area|área|magnified|concentrated|spread|nova|explode|splash/.test(txt)) return "area";
+  if (/crit|crític|pinpoint|inevitable/.test(txt)) return "crit";
+  if (/cast speed|attack speed|tempo|rapid|faster|veloc|echo|multistrike|acceleration/.test(txt)) return "speed";
+  if (/more.*damage|dano|penetration|penetração|brutality|focus|infusion|armament|heavy|close combat|fist|exposure/.test(txt)) return "dano";
+  return "util";
+}
+
 export function recommendSupportsForSkill(skillName: string, equippedSupports: string[] = []): OrioReply {
   const clean = skillName.trim();
   const key = clean.toLowerCase().replace(/\s+(i|ii|iii|iv|v)$/i, "").trim();
@@ -372,46 +381,52 @@ export function recommendSupportsForSkill(skillName: string, equippedSupports: s
   const combo = COMMUNITY_GEM_COMBOS[key];
   const tags = compat.tags;
 
-  const lines: string[] = [`💎 Análise de reforços — ${title}`];
-  if (group?.dps || group?.avgDmg) {
-    const stats = [
-      group.dps ? `DPS: ${formatCompactNumber(group.dps)}` : "",
-      group.avgDmg ? `Dano médio: ${formatCompactNumber(group.avgDmg)}` : "",
-      group.castSpeed ? `Veloc.: ${group.castSpeed.toFixed(2)}/s` : "",
-      group.critChance ? `Crítico: ${group.critChance.toFixed(1)}%` : ""
-    ].filter(Boolean);
-    lines.push(`• Atual: ${stats.join(" · ")}`);
-  }
-  if (tags.length) lines.push(`• Tags: ${tags.map(t => t.replace(/_/g, " ")).join(", ")}`);
-
+  const lines: string[] = [`💎 **${title}**`];
+  if (tags.length) lines.push(`• Tags: ${tags.slice(0, 6).map(t => t.replace(/_/g, " ")).join(", ")}`);
   if (usedSupports.length) {
-    lines.push(`• Equipados (${usedSupports.length}): ${usedSupports.map(s => translateGemName(s)).join(", ")}`);
+    lines.push(`• Em uso (${usedSupports.length}): ${usedSupports.map(s => translateGemName(s)).join(", ")}`);
   }
 
   if (compat.suggested.length) {
-    lines.push("\nReforços compatíveis recomendados (repoe-fork/poe2):");
-    for (const s of compat.suggested.slice(0, 5)) {
-      const lbl = s.pt.toLowerCase() !== s.name.toLowerCase() ? `${s.pt} (${s.name})` : s.name;
-      lines.push(`• ${lbl}${s.desc ? ` — ${s.desc.slice(0, 115)}${s.desc.length > 115 ? "…" : ""}` : ""}`);
+    const groups: Record<"dano" | "area" | "speed" | "crit" | "util", typeof compat.suggested> = {
+      dano: [], area: [], speed: [], crit: [], util: []
+    };
+    for (const s of compat.suggested.slice(0, 14)) {
+      groups[classifySupportFocus(s.name, s.desc)].push(s);
+    }
+    const labels: Array<[keyof typeof groups, string]> = [
+      ["dano", "⚔️ Dano"],
+      ["area", "💥 Área"],
+      ["speed", "⚡ Velocidade / Cast"],
+      ["crit", "🎯 Crítico"],
+      ["util", "🧩 Utilidade"]
+    ];
+    for (const [k, lbl] of labels) {
+      const list = groups[k].slice(0, 3);
+      if (!list.length) continue;
+      lines.push(`\n**${lbl}:**`);
+      for (const s of list) {
+        const nm = s.pt.toLowerCase() !== s.name.toLowerCase() ? `${s.pt} (${s.name})` : s.name;
+        const desc = s.desc ? ` — ${s.desc.slice(0, 110)}${s.desc.length > 110 ? "…" : ""}` : "";
+        lines.push(`• **${nm}**${desc}`);
+      }
     }
   } else if (usedSupports.length) {
-    lines.push("\n• Você já usa vários reforços recomendados oficiais para esta habilidade!");
-  } else {
-    lines.push("\n• Não há lista automática de reforços oficiais para esta gema no índice atual.");
+    lines.push("\n• Você já usa os principais reforços recomendados do DB para esta habilidade.");
   }
 
   if (combo) {
-    lines.push(`\nCombinação mais usada pela comunidade:\n• ${combo.combo.join(" + ")}\n• ${combo.note}`);
-  } else if (tags.length) {
+    lines.push(`\n**Combo popular da comunidade:**\n• ${combo.combo.join(" + ")}\n• ${combo.note}`);
+  } else if (!compat.suggested.length && tags.length) {
     const hints: string[] = [];
-    if (tags.includes("spell")) hints.push("Considered Casting, Rapid Casting e Elemental Focus para escalar DPS de magia");
-    if (tags.includes("attack")) hints.push("Martial Tempo, Primal Armament e Close Combat para DPS de ataque");
-    if (tags.includes("projectile")) hints.push("Pierce/Chain/Scattershot para limpeza de mapa");
+    if (tags.includes("spell")) hints.push("Considered Casting, Rapid Casting e Elemental Focus (DPS/cast)");
+    if (tags.includes("attack")) hints.push("Martial Tempo, Primal Armament e Close Combat (ataque)");
+    if (tags.includes("projectile")) hints.push("Pierce, Scattershot ou Projectile Acceleration (área/clear)");
     if (tags.includes("lightning") || tags.includes("cold") || tags.includes("fire")) {
-      hints.push("Penetração elemental do seu elemento principal contra chefes");
+      hints.push("Penetração elemental do seu elemento principal (chefes)");
     }
     if (hints.length) {
-      lines.push(`\nDicas de dano para as tags desta skill:\n• ${hints.join("\n• ")}`);
+      lines.push(`\n**Sugestões por tag:**\n• ${hints.join("\n• ")}`);
     }
   }
 
@@ -439,49 +454,53 @@ export function recommendJewels(budget: BudgetTier = "budget"): OrioReply {
     if (/damage|dano/.test(txt)) hasDmg++;
   }
 
-  const jewelType = /monk|invoker|assassin|shadow|ranger|deadeye|huntress/.test(lowClass)
+  const isEva = /monk|invoker|assassin|shadow|ranger|deadeye|huntress/.test(lowClass);
+  const isEs = /witch|sorceress|stormweaver|chronomancer|lich/.test(lowClass);
+  const jewelType = isEva
     ? "Emerald (Evasão / Crítico / Velocidade de Ataque)"
-    : /witch|sorceress|stormweaver|chronomancer|lich/.test(lowClass)
+    : isEs
       ? "Sapphire (Escudo de Energia / Dano Elemental / Crítico de Magia)"
       : "Ruby (Vida / Armadura / Dano Físico ou Fogo)";
 
   const missing: string[] = [];
   if ((c.fogo !== null && c.fogo + pen < 75) || (c.gelo !== null && c.gelo + pen < 75) || (c.raio !== null && c.raio + pen < 75)) {
-    missing.push("Resistência Elemental / All Elemental Resistances (+10–15%)");
+    missing.push("Resistência Elemental / All Res (+10–15%)");
   }
-  if (hasCrit < 2) missing.push("Chance & Dano de Crítico (principal multiplicador de DPS)");
+  if (hasCrit < 2) missing.push("Chance & Dano de Crítico");
   if (hasSpeed < 2) missing.push("Velocidade de Ataque / Conjuração");
-  if (hasLife < 2) missing.push("% Máximo de Escudo de Energia ou Vida / Recarga");
-  if (hasDmg < 2) missing.push("% Dano Elemental / Dano do seu tipo principal");
+  if (hasLife < 2) missing.push("% Escudo de Energia / Vida máxima");
+  if (hasDmg < 2) missing.push("% Dano Elemental / tipo principal");
 
-  const bud = ORIO_BUDGETS[budget];
-  const priceLine = bud.maxEx
-    ? `Orçamento alvo: **${formatExWithDiv(bud.maxEx, rates)}**`
-    : "Orçamento alvo: **Endgame (Time-Lost / Joias 4 mods)**";
-
+  const exEst = budget === "endgame" ? Math.round(rates.divineToEx * 1.5) : budget === "mid" ? 25 : 8;
   const lines = [
-    `**💎 Análise de Joias — ${rec.profile.name}**`,
-    `• Joias equipadas: **${jewels.length}** (${c.tree.jewelSockets ?? jewels.length} engastes)`,
-    `• Base ideal p/ sua classe: **${jewelType}**`,
-    `• ${priceLine}`,
+    `**💠 Joias ideais — ${rec.profile.name}** (${jewels.length} equip. / ${c.tree.jewelSockets ?? jewels.length} engastes)`,
+    `• Base p/ ${c.classe || "sua classe"}: **${jewelType}**`,
+    `• Valor médio sugerido: **~${exEst} Ex** (${formatExWithDiv(exEst, rates)})`,
     "",
-    "**Prioridades recomendadas para suas joias:**",
-    ...missing.slice(0, 4).map(m => `• ${m}`),
+    "**Mods prioritários que faltam:**",
+    ...(missing.length ? missing.slice(0, 4).map(m => `• ${m}`) : ["• Suas joias já cobrem bem os mods básicos — foque em Time-Lost com raio."]),
     "",
-    "**Combinação meta da comunidade:**",
-    "• **Econômico:** 2 mods de dano/velocidade + 1 mod defensivo (ES/Vida ou Res).",
-    "• **Endgame:** Crítico + Dano Elemental + Velocidade + Time-Lost Jewel com raio em notáveis."
+    "**Foco de compra:** 2 mods de dano/velocidade + 1 defensivo (Vida/ES ou Res)."
   ];
 
   return {
     tag: "jewels",
-    text: lines.join("\n"),
-    links: [{ label: `💎 Buscar Joias (${bud.maxEx ? `≤${bud.maxEx} Ex` : "Endgame"})`, url: buildTradeUrl("Jewel", rec.profile.league, budget) }]
+    text: lines.join("\n")
   };
 }
 
 export class OrioEngine {
   history: OrioMessage[] = [];
+  private focusedSkill: { name: string; supports: string[] } | null = null;
+
+  setFocusedSkill(name: string, supports: string[] = []): void {
+    const clean = name.trim();
+    this.focusedSkill = clean ? { name: clean, supports: [...supports] } : null;
+  }
+
+  getFocusedSkill(): { name: string; supports: string[] } | null {
+    return this.focusedSkill;
+  }
 
   getSessionKey(): string {
     const ls = localStorage.getItem(ORIO_KEY_STORAGE) ?? "";
@@ -590,109 +609,124 @@ export class OrioEngine {
     };
   }
 
-  recommendTrade(slotReq = "auto", budget: BudgetTier = "budget"): OrioReply {
+  private classDefensePref(c: CharacterStats): "armour" | "evasion" | "es" | "any" {
+    const low = `${c.classe} ${c.baseClasse ?? ""}`.toLowerCase();
+    if (/witch|sorceress|stormweaver|chronomancer|lich|infernalist/.test(low)) return "es";
+    if (/monk|invoker|acolyte|ranger|deadeye|pathfinder|assassin|shadow|huntress/.test(low)) return "evasion";
+    if (/warrior|titan|warbringer|smith|mercenary/.test(low)) return "armour";
+    const eva = c.evasao ?? 0, es = c.escudo ?? 0, arm = c.armadura ?? 0;
+    if (es >= eva && es >= arm && es > 0) return "es";
+    if (eva >= arm && eva > 0) return "evasion";
+    if (arm > 0) return "armour";
+    return "any";
+  }
+
+  private slotToKnowledgeClass(slot: string): string {
+    const s = slot.replace(/\s+\d+$/, "");
+    if (s === "Body Armour") return "Body Armours";
+    if (s === "Ring") return "Rings";
+    if (s === "Amulet") return "Amulets";
+    if (s === "Belt") return "Belts";
+    if (s === "Helmet") return "Helmets";
+    return s;
+  }
+
+  recommendUpgradesDirect(slotReq = "auto"): OrioReply {
     const rec = store.active();
     const c = rec.char;
-    const rates = store.state.economy;
-    const preset = store.state.orio.goalPreset || "balanced";
-    const presetMeta = GOAL_PRESETS[preset];
-    const farmRate = store.state.orio.farmRateExPerHour || DEFAULT_FARM_EX_PER_HOUR;
+    const rates = store.state.economy?.divineToEx ? store.state.economy : DEFAULT_ECONOMY_RATES;
     const pen = c.resIncludesPenalty ? 0 : Number(rec.profile.resPenalty || 0);
-    const bud = ORIO_BUDGETS[budget];
     const miss: string[] = [];
     if (c.fogo !== null && c.fogo + pen < 75) miss.push(`Fogo +${75 - (c.fogo + pen)}%`);
     if (c.gelo !== null && c.gelo + pen < 75) miss.push(`Gelo +${75 - (c.gelo + pen)}%`);
     if (c.raio !== null && c.raio + pen < 75) miss.push(`Raio +${75 - (c.raio + pen)}%`);
-    if (c.caos !== null && c.caos + pen < presetMeta.chaosGoal) miss.push(`Caos +${presetMeta.chaosGoal - (c.caos + pen)}%`);
+    if (c.caos !== null && c.caos + pen < 30) miss.push(`Caos +${30 - (c.caos + pen)}%`);
 
-    const chosen = slotReq === "auto" ? (analyzeWeakSlots(c)[0]?.slot ?? "Ring") : slotReq;
-    const normalized = chosen.startsWith("Ring") ? "Ring" : chosen.startsWith("Weapon") ? "Weapon" : chosen;
+    const pref = this.classDefensePref(c);
+    const defLabel = pref === "es" ? "Escudo de Energia" : pref === "evasion" ? "Evasão" : pref === "armour" ? "Armadura" : "Híbrido";
+    const weak = analyzeWeakSlots(c);
+    const targets = slotReq !== "auto" ? weak.filter(w => w.slot.toLowerCase().includes(slotReq.toLowerCase())).slice(0, 1) : weak.slice(0, 3);
+    const chosen = targets.length ? targets : weak.slice(0, 3);
 
-    const budgetText = bud.maxEx && store.state.orio.showConversions
-      ? `${formatExWithDiv(bud.maxEx, rates)} · Farm: **${formatFarmTime(bud.maxEx, farmRate)}**`
-      : bud.label;
-
-    const bullets = [
-      `Categoria: **${normalized}** · Objetivo: **${presetMeta.label}**`,
-      `Orçamento: **${budgetText}** (menor preço primeiro)`
+    const lines: string[] = [
+      `**⚡ Melhorias encontradas — ${c.classe || rec.profile.name}** (Nv.${c.nivel ?? "–"} · Foco ${defLabel})`,
+      `• Cotação (${rates.source === "poe.ninja" ? "poe.ninja" : rates.source === "manual" ? "Manual" : "Ref."}): **1 Div = ${rates.divineToEx} Ex**`
     ];
-    if (normalized === "Boots") bullets.push(`Movement Speed ≥ ${preset === "zoom_mapper" ? Math.max(25, bud.msMin) : bud.msMin}%`);
-    if (normalized !== "Weapon") bullets.push(`Vida Máxima ≥ +${preset === "hc_tank" ? bud.lifeMin + 15 : bud.lifeMin}`);
-    if (miss.length && normalized !== "Weapon") bullets.push(`Priorizar: ${miss.slice(0, 3).join(", ")}`);
-    else if (normalized !== "Weapon") bullets.push(`Resistência elemental total ≥ ${bud.resMin}%`);
+    if (miss.length) {
+      lines.push(`• **Prioridade de resistência:** ${miss.join(" · ")}`);
+    }
+    lines.push("");
 
-    const links: ActionLink[] = [
-      { label: `🛒 Buscar ${normalized} (${bud.maxEx ? `≤${bud.maxEx} Ex` : "Endgame"})`, url: buildTradeUrl(normalized, rec.profile.league, budget) }
-    ];
-    if (normalized !== "Ring" && miss.length) {
-      links.push({ label: "💍 Anel econômico p/ res.", url: buildTradeUrl("Ring", rec.profile.league, budget) });
+    for (const w of chosen) {
+      const bases = recommendBasesForSlot(this.slotToKnowledgeClass(w.slot), c.nivel, pref, 2);
+      const bestBase = bases[0];
+      const baseName = bestBase ? (bestBase.pt !== bestBase.en ? `${bestBase.pt} (${bestBase.en})` : bestBase.en) : `Raro de ${w.slot}`;
+      const mods: string[] = [];
+      if (w.slot === "Boots") mods.push("25–30% Move Speed");
+      mods.push(pref === "es" ? "+100–160 ES máx." : "+70–100 Vida máx.");
+      if (miss.length) mods.push(miss.slice(0, 2).join(" / "));
+      else mods.push("+45–65% Res. Elemental total");
+      if (w.slot === "Amulet" || w.slot === "Body Armour") mods.push("+Espírito se faltar");
+
+      const estEx = w.slot === "Body Armour" ? 12 : w.slot === "Boots" ? 10 : w.slot === "Amulet" ? 15 : 6;
+      const curVal = w.item ? estimateItemValue(w.item, w.slot, rates) : null;
+      const rangeStr = `${Math.max(2, estEx - 3)}–${estEx + 6} Ex`;
+      const divStr = rates.divineToEx > 0 ? ` (~${(estEx / rates.divineToEx).toFixed(2)} Div)` : "";
+
+      lines.push(`• **${w.slot}** → trocar *${w.item?.n ?? "Vazio"}*${curVal ? ` (atual ≈ ${curVal.label})` : ""}`);
+      lines.push(`  Sugestão: **${baseName}** · ${mods.join(", ")}`);
+      lines.push(`  Valor alvo: **${rangeStr}**${divStr}`);
     }
-    if (normalized !== "Boots") {
-      links.push({ label: "🥾 Botas (+Move Speed)", url: buildTradeUrl("Boots", rec.profile.league, budget) });
-    }
+
+    lines.push("", "*Dica: cole o texto de um item copiado do jogo aqui que eu comparo na hora com o equipado.*");
 
     return {
-      tag: "trade",
-      text: `**🛒 Plano de compra do Orio — ${normalized} (${rec.profile.league}):**\n• ${bullets.join("\n• ")}\n\nDica de economia: use **Weighted Sum** (Fogo/Gelo/Raio peso 1 + All Res peso 3) para achar itens mistos até 50% mais baratos.`,
-      links
+      tag: "upgrades",
+      text: lines.join("\n")
     };
+  }
+
+  recommendTrade(slotReq = "auto", budget: BudgetTier = "budget"): OrioReply {
+    // Mantido por compatibilidade externa; sem spam de links do Trade2
+    void budget;
+    return this.recommendUpgradesDirect(slotReq);
   }
 
   localReply(intent: string, budget: BudgetTier = "budget", slotReq = "auto", rawPrompt = ""): OrioReply {
     const rec = store.active();
     const c = rec.char;
-    const camp = computeCampaignSummary(rec.quests);
     const preset = store.state.orio.goalPreset || "balanced";
     const presetMeta = GOAL_PRESETS[preset];
-    const farmRate = store.state.orio.farmRateExPerHour || DEFAULT_FARM_EX_PER_HOUR;
     const pen = c.resIncludesPenalty ? 0 : Number(rec.profile.resPenalty || 0);
     const eff = (v: number | null) => (v !== null ? v + pen : null);
     const f = eff(c.fogo), g = eff(c.gelo), r = eff(c.raio), k = eff(c.caos);
 
     if (intent === "economy") return this.formatEconomyReply(rawPrompt);
     if (intent === "knowledge") return this.formatKnowledgeReply(rawPrompt);
-    if (!c.hasData && intent !== "buffs") {
+    if (!c.hasData) {
       return {
         tag: "audit",
-        text: "Olá! Eu sou o **Orio**. Ainda não há ficha carregada neste perfil.\nImporte seu código PoB ou arquivo JSON em **Opções → Fontes** para eu auditar seus itens, resistências, EHP, gemas, joias e gerar seu `.filter`."
+        text: "Ainda não há ficha carregada. Importe seu código PoB em **Opções → Fontes** para eu sugerir melhorias, gemas e joias."
       };
     }
 
     if (intent === "filter") return this.formatFilterReply();
-    if (intent === "trade") return this.recommendTrade(slotReq, budget);
+    if (intent === "upgrades" || intent === "trade") return this.recommendUpgradesDirect(slotReq);
     if (intent === "jewels") return recommendJewels(budget);
-
-    if (intent === "buffs") {
-      const pending = rec.quests.filter(q => !q.done);
-      if (!pending.length) {
-        return { tag: "buffs", text: `Campanha **100% concluída** (${camp.totalDone}/${camp.total})! Todos os buffs permanentes já foram adquiridos.` };
-      }
-      const resPending = pending.filter(q => q.cat === "res").slice(0, 4);
-      const spPending = pending.filter(q => q.cat === "spirit");
-      const ptsPending = pending.filter(q => q.cat === "points");
-      const parts = [`**Campanha em ${camp.pct}% (${camp.totalDone}/${camp.total}):**`];
-      if (resPending.length) parts.push(`• **Resistências grátis:**\n  ${resPending.map(q => `${formatActLabel(q.act)} — ${q.name} (${q.eff})`).join("\n  ")}`);
-      if (spPending.length) parts.push(`• **Espírito grátis:**\n  ${spPending.map(q => `${formatActLabel(q.act)} — ${q.name} (+${q.val})`).join("\n  ")}`);
-      if (ptsPending.length) parts.push(`• Faltam **${ptsPending.length * 2} pontos** de passiva de conjunto de arma.`);
-      return { tag: "buffs", text: parts.join("\n\n") };
-    }
 
     if (intent === "res") {
       const missing: string[] = [];
-      if (f !== null && f < 75) missing.push(`Fogo ${f}% (faltam ${75 - f}%)`);
-      if (g !== null && g < 75) missing.push(`Gelo ${g}% (faltam ${75 - g}%)`);
-      if (r !== null && r < 75) missing.push(`Raio ${r}% (faltam ${75 - r}%)`);
-      if (k !== null && k < presetMeta.chaosGoal) missing.push(`Caos ${k}% (meta ${presetMeta.label}: ${presetMeta.chaosGoal}%+)`);
+      if (f !== null && f < 75) missing.push(`Fogo **${f}%** (faltam ${75 - f}%)`);
+      if (g !== null && g < 75) missing.push(`Gelo **${g}%** (faltam ${75 - g}%)`);
+      if (r !== null && r < 75) missing.push(`Raio **${r}%** (faltam ${75 - r}%)`);
+      if (k !== null && k < presetMeta.chaosGoal) missing.push(`Caos **${k}%** (alvo ${presetMeta.chaosGoal}%+)`);
       if (!missing.length) {
-        return { tag: "res", text: `Resistências fechadas para **${presetMeta.label}** (Elementais **75%+**, Caos **${presetMeta.chaosGoal}%+**)! Agora o melhor retorno é Vida/ES, Move Speed e DPS.` };
+        return { tag: "res", text: `**🛡️ Resistências no cap!** Elementais **75%+** e Caos **${k ?? 0}%**. Foque em Vida/ES, Velocidade e Dano.` };
       }
-      const free = rec.quests.filter(q => !q.done && q.cat === "res").slice(0, 3);
-      const freeText = free.length ? `\n\n**Antes de gastar currency, pegue grátis:**\n• ${free.map(q => `${formatActLabel(q.act)} — ${q.name} (${q.eff})`).join("\n• ")}` : "";
-      const tr = this.recommendTrade("Ring", budget);
+      const up = this.recommendUpgradesDirect("Ring");
       return {
         tag: "res",
-        text: `**Auditoria de resistências (${rec.profile.name} · ${presetMeta.label}):**\n• ${missing.join("\n• ")}${freeText}\n\n${tr.text}`,
-        links: tr.links
+        text: `**🛡️ Resistências pendentes (${rec.profile.name}):**\n• ${missing.join("\n• ")}\n\n${up.text}`
       };
     }
 
@@ -702,70 +736,36 @@ export class OrioEngine {
     }
 
     if (intent === "gems") {
+      if (this.focusedSkill) {
+        return recommendSupportsForSkill(this.focusedSkill.name, this.focusedSkill.supports);
+      }
       const skillGroups = c.skills.length ? c.skills : [];
       if (!skillGroups.length && !c.gemas.length) {
-        return { tag: "gems", text: "Nenhuma gema encontrada ainda. Importe o código PoB do poe.ninja ou JSON da API GGG para o Orio analisar suas skills, reforços e dano." };
+        return { tag: "gems", text: "Nenhuma gema carregada. Importe sua build em **Opções → Fontes**." };
       }
-      const summary = skillGroups.length
-        ? skillGroups.slice(0, 6).map(g => {
-            const name = translateGemName(g.active.name);
-            const metrics = [
-              g.dps ? `DPS ${formatCompactNumber(g.dps)}` : "",
-              g.avgDmg ? `Dano ${formatCompactNumber(g.avgDmg)}` : "",
-              `${g.supports.length} ref.`
-            ].filter(Boolean).join(" · ");
-            return `• ${name} (${metrics})`;
-          })
-        : c.gemas.slice(0, 6).map(group => `• ${translateGemName(group[0])} (${Math.max(0, group.length - 1)} ref.)`);
+      const mainSkill = skillGroups[0] ?? null;
+      if (mainSkill) {
+        return recommendSupportsForSkill(mainSkill.active.name, mainSkill.supports.map(s => s.name));
+      }
+      return recommendSupportsForSkill(c.gemas[0][0], c.gemas[0].slice(1));
+    }
 
-      const mainSkill = skillGroups.length
-        ? [...skillGroups].sort((a, b) => (b.dps ?? b.avgDmg ?? 0) - (a.dps ?? a.avgDmg ?? 0))[0]
-        : null;
-      const deep = mainSkill
-        ? `\n\n${recommendSupportsForSkill(mainSkill.active.name, mainSkill.supports.map(s => s.name)).text}`
-        : (c.gemas[0]?.[0] ? `\n\n${recommendSupportsForSkill(c.gemas[0][0], c.gemas[0].slice(1)).text}` : "");
-
+    // Resposta contextual curta (sem repetir auditoria gigante para qualquer frase)
+    const hits = searchKnowledge(rawPrompt, 3);
+    if (hits.length) {
+      return this.formatKnowledgeReply(rawPrompt);
+    }
+    const low = rawPrompt.toLowerCase();
+    if (/oi|ol[áa]|bom dia|boa tarde|boa noite|tudo bem|ajuda/.test(low)) {
       return {
-        tag: "gems",
-        text: `**Gemas carregadas (${summary.length} principais · Espírito campanha +${camp.spirit}/110):**\n${summary.join("\n")}${deep}`
+        tag: "chat",
+        text: `Olá! Estou pronto para ajudar **${rec.profile.name}** (${c.classe || "Exilado"} Nv.${c.nivel ?? "–"}).\n• Pergunte sobre **melhorias baratas**, **gemas**, **joias** ou **resistências** — ou cole um item do jogo para eu comparar.`
       };
     }
-
-    // Auditoria completa (default) com EHP + Objetivo + Horas de Farm
-    const weak = analyzeWeakSlots(c);
-    const top2 = weak.slice(0, 2);
-    const ehp = estimateEhp(c, rec.profile.resPenalty);
-    const alerts: string[] = [];
-    if (f !== null && f < 75) alerts.push(`Fogo ${f}%`);
-    if (g !== null && g < 75) alerts.push(`Gelo ${g}%`);
-    if (r !== null && r < 75) alerts.push(`Raio ${r}%`);
-    if (k !== null && k < presetMeta.chaosGoal) alerts.push(`Caos ${k}% (meta ${presetMeta.chaosGoal}%)`);
-    if (c.vida !== null && c.vida < 1500 && (c.escudo ?? 0) < 800 && (c.nivel ?? 0) >= 65) {
-      alerts.push(`Pool defensivo baixo (Vida ${c.vida} / ES ${c.escudo ?? 0})`);
-    }
-
-    const lines = [
-      `**🩺 Auditoria do Orio — ${rec.profile.name}** (${c.classe || "Classe ?"} · Nv.${c.nivel ?? "–"} · Campanha ${camp.pct}%)`,
-      `• **Objetivo ativo:** ${presetMeta.label} — *${presetMeta.hint}*`,
-      `• **EHP estimado:** Elemental **${formatCompactNumber(ehp.elemEhp)}** · Físico **${formatCompactNumber(ehp.physEhp)}** · Caos **${formatCompactNumber(ehp.chaosEhp)}**`,
-      alerts.length && store.state.orio.autoAlertRes ? `• **Atenção:** ${alerts.join(" · ")}` : "• Defesas e resistências elementais equilibradas!",
-      `• **Slots mais fracos p/ upgrade:**\n  ${top2.map(w => {
-        const est = w.item ? estimateItemValue(w.item, w.slot, store.state.economy) : null;
-        const hrs = est && store.state.orio.showConversions ? ` · ${formatFarmTime(Math.round((est.minEx + est.maxEx) / 2), farmRate)}` : "";
-        return `${w.slot}: ${w.item?.n ?? "Vazio"} (score ${w.score})${w.issues.length ? ` — ${w.issues.join(", ")}` : ""}${hrs}`;
-      }).join("\n  ")}`
-    ];
-    if (store.state.orio.showConversions) {
-      lines.push(`• **Economia:** 1 Div = **${store.state.economy.divineToEx} Ex** · Ritmo: **${farmRate} Ex/h**`);
-    }
-    if (store.state.orio.autoSuggestGems && c.skills.length) {
-      lines.push("• Dica: toque em **Gemas**, **Joias** ou **Filtro** acima — ou cole um item do Trade para simular What-If.");
-    }
-
+    const weak = analyzeWeakSlots(c)[0];
     return {
-      tag: "audit",
-      text: lines.join("\n"),
-      links: [{ label: `🛒 Buscar ${top2[0]?.slot ?? "Ring"} barato`, url: buildTradeUrl(top2[0]?.slot ?? "Ring", rec.profile.league, budget) }]
+      tag: "chat",
+      text: `Não entendi exatamente "${rawPrompt.slice(0, 60)}".\n• Slot que mais pede upgrade agora: **${weak?.slot ?? "Ring"}** (${weak?.item?.n ?? "Vazio"}).\n• Use os atalhos **⚡ Melhorias**, **💎 Gemas**, **💠 Joias** ou **🛡️ Resist.** acima, ou cole o texto de um item.`
     };
   }
 
@@ -789,21 +789,20 @@ export class OrioEngine {
 
   private inferIntent(text: string): string {
     const low = text.toLowerCase();
-    if (/\.filter|loot\s*filter|gerar\s+filtro|criar\s+filtro|\bfiltro\b/.test(low)) return "filter";
-    if (parseCurrencyQuery(text) || /cota[çc][ãa]o|divine|exalted|convers|pre[çc]o\s+d|farm/.test(low)) return "economy";
+    if (parseCurrencyQuery(text) || /cota[çc][ãa]o|divine|exalted|convers/.test(low)) return "economy";
     if (/joia|jewel|time-lost|engaste/.test(low)) return "jewels";
     const mentionedSkill = this.findMentionedSkill(text);
-    if (mentionedSkill && /refor|suport|combo|combina|melhor|dano|dps|gema|link|usar|funciona/.test(low)) {
-      return `skill:${mentionedSkill}`;
+    if (mentionedSkill) return `skill:${mentionedSkill}`;
+    if (/melhoria|upgrade|equip|item novo|compr|barat|trade|mercado|anel|bota|luva|cinto|amuleto|peitoral|arma|elmo|capacete/.test(low)) {
+      return "upgrades";
     }
-    if (/trade|compr|barat|upgrade|mercado/.test(low)) return "trade";
     if (/res\b|resist|fogo|gelo|raio|caos|fire|cold|light|chaos/.test(low)) return "res";
-    if (/buff|ato|campanha|p[óo]s-campanha|endgame|miss[ãa]o|quest|espirito|esp[íi]rito/.test(low)) return "buffs";
-    if (/gema|skill|suporte|refor|combo|combina|dano|dps|gem/.test(low)) return "gems";
+    if (/gema|skill|suporte|refor|combo|combina|cast|area|área|dano|dps|gem/.test(low)) return "gems";
+    if (/\.filter|loot\s*filter|gerar\s+filtro|criar\s+filtro|\bfiltro\b/.test(low)) return "filter";
     if (/o que [ée]|explique|busca|unico|único|keystone|base\s+de|procur/.test(low) || searchKnowledge(text, 1).some(h => h.score >= 80)) {
       return "knowledge";
     }
-    return "audit";
+    return "chat";
   }
 
   private buildContextJson() {
@@ -962,6 +961,21 @@ export class OrioEngine {
     ];
   }
 
+  private async refreshEconomyIfStale(): Promise<void> {
+    if (!store.state.sourceAuth.allowNinjaSync) return;
+    const stale = Date.now() - (store.state.economy.updatedAt || 0) > 15 * 60 * 1000;
+    if (!stale) return;
+    try {
+      const league = store.active().profile.league || DEFAULT_LEAGUE;
+      const res = await fetchNinjaEconomyRates(league, store.state.economy);
+      if (res.live) {
+        store.setState(s => { s.economy = res.rates; });
+      }
+    } catch {
+      // Silencioso: usa taxas locais de referência
+    }
+  }
+
   async ask(prompt: string, preset: string | null, budget: BudgetTier, slotReq: string, useGemini: boolean): Promise<OrioReply> {
     this.history.push({ role: "user", text: prompt, at: Date.now() });
 
@@ -972,6 +986,9 @@ export class OrioEngine {
     }
 
     const intent = preset ?? this.inferIntent(prompt);
+    if (intent === "upgrades" || intent === "economy" || intent === "res") {
+      await this.refreshEconomyIfStale();
+    }
     const key = this.getSessionKey();
 
     if (intent === "filter" || !useGemini || !key) {
@@ -984,25 +1001,26 @@ export class OrioEngine {
     }
 
     const ctx = this.buildContextJson();
-    const tradeRef = this.recommendTrade(slotReq, budget);
+    const upgradeRef = this.recommendUpgradesDirect(slotReq);
     const recent = this.history.slice(-6).map(m => `${m.role === "user" ? "Jogador" : "Orio"}: ${m.text}`).join("\n");
     const personaInstr: Record<string, string> = {
       direct: "Estilo DIRETO: seja curto, objetivo e em bullet points táticos.",
-      detailed: "Estilo DETALHISTA: explique o porquê de cada escolha, sinergias e escalonamento.",
-      economist: "Estilo ECONOMISTA: foque em custo-benefício, conversões Exalted/Divine, tempo de farm e alternativas baratas."
+      detailed: "Estilo DETALHISTA: explique o porquê de cada escolha e sinergias.",
+      economist: "Estilo ECONOMISTA: foque em custo-benefício, preços em Exalted/Divine e upgrades baratos."
     };
     const presetMeta = GOAL_PRESETS[store.state.orio.goalPreset || "balanced"];
+    const focusInfo = this.focusedSkill ? `Habilidade em foco aberta pelo jogador na aba Gemas: ${this.focusedSkill.name} (reforços: ${this.focusedSkill.supports.join(", ") || "nenhum"}).` : "";
     const systemInstruction = [
-      "Você é o Orio, agente especialista em Path of Exile 2 (1.0 Conquerors of Wraeclast) dentro do PWA Exílio.",
+      "Você é o Orio, agente especialista em Path of Exile 2 (1.0 Conquerors of Wraeclast) dentro do app Exílio.",
       personaInstr[store.state.orio.persona] ?? personaInstr.economist,
-      `Objetivo da build: ${presetMeta.label} (${presetMeta.hint}).`,
-      "Use as ferramentas locais disponíveis sempre que precisar verificar itens únicos, bases, passivas, gemas compatíveis, EHP, conversões de moeda ou links de Trade2 antes de responder. Nunca invente 'Ato 7' (o jogo acaba no Ato 6, depois é Pós-Campanha/Endgame).",
-      "Responda em PT-BR usando **negrito** e listas com •. Cite preços em Exalted/Divine e tempo aproximado de farm conforme o ritmo do jogador."
-    ].join(" ");
+      `Objetivo da build: ${presetMeta.label}.`,
+      focusInfo,
+      "Seu foco principal é sugerir melhorias concretas (nomes de bases/únicos/mods ideais para a classe) informando o valor estimado em Exalted/Divine, SEM mandar o usuário abrir links do site Trade oficial. Nunca invente 'Ato 7' (o jogo acaba no Ato 6, depois é Pós-Campanha/Endgame).",
+      "Seja conciso, nunca repita a mesma auditoria genérica, responda diretamente à pergunta em PT-BR com **negrito** e listas com •."
+    ].filter(Boolean).join(" ");
 
     const userInput = [
       `Contexto resumido do personagem: ${JSON.stringify(ctx)}`,
-      `Orçamento desejado: ${ORIO_BUDGETS[budget].label}.`,
       `Histórico recente:\n${recent}`
     ].join("\n\n");
 
@@ -1071,10 +1089,9 @@ export class OrioEngine {
 
       const reply: OrioReply = {
         tag: "gemini",
-        text: outText || tradeRef.text,
-        links: (intent === "trade" || intent === "res") ? tradeRef.links : undefined
+        text: outText || upgradeRef.text
       };
-      this.history.push({ role: "orio", text: reply.text, links: reply.links, at: Date.now() });
+      this.history.push({ role: "orio", text: reply.text, at: Date.now() });
       return reply;
     } catch (err) {
       const fallback = this.localReply(intent, budget, slotReq, prompt);

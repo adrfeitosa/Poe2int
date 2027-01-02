@@ -1,7 +1,7 @@
 import { downloadTextFile } from "../services/filter-gen";
-import { GOAL_PRESETS, orio } from "../services/orio";
+import { orio } from "../services/orio";
 import { store } from "../services/store";
-import type { ActionLink, BudgetTier, OrioDownload } from "../types";
+import type { ActionLink, OrioDownload } from "../types";
 import { byId, esc, toast } from "./dom";
 
 export interface OrioModalController {
@@ -11,13 +11,6 @@ export interface OrioModalController {
   syncConfig: () => void;
 }
 
-const PERSONA_LABELS: Record<string, string> = {
-  direct: "Direto",
-  detailed: "Detalhista",
-  economist: "Economista"
-};
-
-// Renderiza **negrito**, *itálico*, `código` e quebras de linha com escape seguro contra XSS
 function formatOrioHtml(raw: string): string {
   const escaped = esc(raw);
   return escaped
@@ -34,17 +27,17 @@ export function mountOrioModal(): OrioModalController {
   }
 
   let useGemini = store.state.orio.defaultMode === "gemini";
-  let initialized = false;
+  let lastFocusedShown = "";
+  let busy = false;
 
   modal.innerHTML = `
     <div class="ai-head">
       <div>
         <div class="ai-head-title">
           <b>✦ Orio</b>
-          <span id="orio-persona-badge" class="badge gold"></span>
-          <span id="orio-goal-badge" class="badge ok"></span>
+          <span id="orio-focus-badge" class="badge gold" hidden></span>
         </div>
-        <small id="orio-mode-lbl" class="ai-sub">Inteligência local PoE2</small>
+        <small id="orio-mode-lbl" class="ai-sub">Inteligência PoE2</small>
       </div>
       <div class="row" style="gap:4px">
         <button type="button" id="orio-mode-btn" class="btn-xs">Gemini IA</button>
@@ -52,34 +45,11 @@ export function mountOrioModal(): OrioModalController {
         <button type="button" id="orio-close-btn" class="btn-xs" aria-label="Fechar Orio">✕</button>
       </div>
     </div>
-    <div class="ai-toolbar">
-      <select id="orio-budget" aria-label="Orçamento de trade">
-        <option value="budget">Econômico (1–15 Ex)</option>
-        <option value="mid">Custo-benefício (15–60 Ex)</option>
-        <option value="endgame">Endgame (60+ Ex)</option>
-      </select>
-      <select id="orio-slot" aria-label="Slot alvo">
-        <option value="auto">Slot mais fraco (auto)</option>
-        <option value="Boots">Botas</option>
-        <option value="Ring">Anel</option>
-        <option value="Belt">Cinto</option>
-        <option value="Amulet">Amuleto</option>
-        <option value="Helmet">Capacete</option>
-        <option value="Body Armour">Peitoral</option>
-        <option value="Gloves">Luvas</option>
-        <option value="Weapon">Arma</option>
-        <option value="Jewel">Joia</option>
-      </select>
-    </div>
     <div class="ai-actions">
-      <button type="button" data-orio-preset="audit">🩺 Auditoria</button>
-      <button type="button" data-orio-preset="trade">🛒 Upgrades</button>
-      <button type="button" data-orio-preset="economy">💱 Preços</button>
-      <button type="button" data-orio-preset="res">🛡️ Resist.</button>
+      <button type="button" data-orio-preset="upgrades">⚡ Melhorias</button>
       <button type="button" data-orio-preset="gems">💎 Gemas</button>
       <button type="button" data-orio-preset="jewels">💠 Joias</button>
-      <button type="button" data-orio-preset="filter">🧹 Filtro</button>
-      <button type="button" data-orio-preset="buffs">🏆 Buffs</button>
+      <button type="button" data-orio-preset="res">🛡️ Resist.</button>
     </div>
     <div class="ai-key-row" id="orio-key-wrap" hidden>
       <input id="orio-key" type="password" autocomplete="off" placeholder="Chave Gemini API (veja Opções → Agente)">
@@ -87,24 +57,23 @@ export function mountOrioModal(): OrioModalController {
     </div>
     <div class="ai-log" id="orio-log" aria-live="polite"></div>
     <div class="ai-send-row">
-      <textarea id="orio-input" rows="1" placeholder="Pergunte, busque único/keystone, converta moeda ou cole um item..."></textarea>
+      <textarea id="orio-input" rows="1" placeholder="Pergunte sobre itens, gemas, builds ou cole um item..."></textarea>
       <button type="button" id="orio-send" class="btn-primary">Enviar</button>
     </div>
   `;
 
   const syncConfig = (): void => {
-    const cfg = store.state.orio;
-    const budgetSel = byId<HTMLSelectElement>("orio-budget");
-    if (budgetSel) budgetSel.value = cfg.defaultBudget;
-    const personaBadge = byId("orio-persona-badge");
-    if (personaBadge) personaBadge.textContent = PERSONA_LABELS[cfg.persona] ?? "Economista";
-    const goalBadge = byId("orio-goal-badge");
-    if (goalBadge) goalBadge.textContent = GOAL_PRESETS[cfg.goalPreset || "balanced"].short;
     const modeBtn = byId("orio-mode-btn");
     const modeLbl = byId("orio-mode-lbl");
     const keyWrap = byId("orio-key-wrap");
-    if (modeBtn) modeBtn.textContent = useGemini ? "Modo local" : "Gemini IA";
-    if (modeLbl) modeLbl.textContent = useGemini ? "Gemini Helium + Ferramentas Locais & Web" : "Orio Brain local + repoe-fork/poe2";
+    const focusBadge = byId("orio-focus-badge");
+    const f = orio.getFocusedSkill();
+    if (focusBadge) {
+      focusBadge.hidden = !f;
+      focusBadge.textContent = f ? f.name : "";
+    }
+    if (modeBtn) modeBtn.textContent = useGemini ? "Local" : "Gemini IA";
+    if (modeLbl) modeLbl.textContent = useGemini ? "Gemini + DB local" : "Especialista local · DB PoE2";
     if (keyWrap) keyWrap.hidden = !useGemini;
   };
 
@@ -121,7 +90,7 @@ export function mountOrioModal(): OrioModalController {
         dlBtn.textContent = downloadFile.label;
         dlBtn.addEventListener("click", () => {
           downloadTextFile(downloadFile.filename, downloadFile.content);
-          toast(`Filtro ${downloadFile.filename} baixado!`, "ok");
+          toast(`Arquivo ${downloadFile.filename} baixado!`, "ok");
         });
         box.appendChild(dlBtn);
       }
@@ -142,7 +111,7 @@ export function mountOrioModal(): OrioModalController {
     copyBtn.textContent = "Copiar";
     copyBtn.addEventListener("click", () => {
       navigator.clipboard?.writeText(rawText)
-        .then(() => toast("Resposta copiada!", "ok"))
+        .then(() => toast("Copiado!", "ok"))
         .catch(() => toast("Não foi possível copiar.", "warn"));
     });
     foot.appendChild(copyBtn);
@@ -158,7 +127,7 @@ export function mountOrioModal(): OrioModalController {
       content.className = "ai-msg-body";
       content.innerHTML = formatOrioHtml(text);
       div.appendChild(content);
-      if (text !== "Orio está analisando sua build e o mercado...") {
+      if (text !== "Orio está analisando...") {
         renderReplyExtras(div, text, links, downloadFile);
       }
     } else {
@@ -169,49 +138,64 @@ export function mountOrioModal(): OrioModalController {
     return div;
   };
 
-  const budget = (): BudgetTier => (byId<HTMLSelectElement>("orio-budget")?.value as BudgetTier) || store.state.orio.defaultBudget;
-  const slot = (): string => byId<HTMLSelectElement>("orio-slot")?.value || "auto";
-
   const send = async (prompt: string, preset: string | null = null): Promise<void> => {
     const clean = prompt.trim();
-    if (!clean) return;
-    append("user", clean);
-    const placeholder = useGemini && orio.getSessionKey() && preset !== "filter"
-      ? append("orio", "Orio está analisando sua build e o mercado...")
-      : null;
-    if (placeholder) placeholder.classList.add("typing");
-    const reply = await orio.ask(clean, preset, budget(), slot(), useGemini);
-    if (placeholder) {
-      placeholder.classList.remove("typing");
-      placeholder.innerHTML = "";
-      const content = document.createElement("div");
-      content.className = "ai-msg-body";
-      content.innerHTML = formatOrioHtml(reply.text);
-      placeholder.appendChild(content);
-      renderReplyExtras(placeholder, reply.text, reply.links, reply.downloadFile);
-      const log = byId("orio-log");
-      if (log) log.scrollTop = log.scrollHeight;
-    } else {
-      append("orio", reply.text, reply.links, reply.verdict, reply.downloadFile);
+    if (!clean || busy) return;
+    busy = true;
+    try {
+      append("user", clean);
+      const placeholder = useGemini && orio.getSessionKey()
+        ? append("orio", "Orio está analisando...")
+        : null;
+      if (placeholder) placeholder.classList.add("typing");
+      const reply = await orio.ask(clean, preset, "budget", "auto", useGemini);
+      if (placeholder) {
+        placeholder.classList.remove("typing");
+        placeholder.innerHTML = "";
+        const content = document.createElement("div");
+        content.className = "ai-msg-body";
+        content.innerHTML = formatOrioHtml(reply.text);
+        placeholder.appendChild(content);
+        renderReplyExtras(placeholder, reply.text, reply.links, reply.downloadFile);
+        const log = byId("orio-log");
+        if (log) log.scrollTop = log.scrollHeight;
+      } else {
+        append("orio", reply.text, reply.links, reply.verdict, reply.downloadFile);
+      }
+    } finally {
+      busy = false;
     }
   };
 
   const ensureGreeting = (): void => {
-    if (initialized) return;
-    initialized = true;
-    const init = orio.localReply("audit", budget(), slot());
-    append("orio", init.text, init.links, undefined, init.downloadFile);
+    const log = byId("orio-log");
+    if (!log) return;
+    const focused = orio.getFocusedSkill();
+    if (log.children.length === 0) {
+      if (focused) {
+        lastFocusedShown = focused.name;
+        const reply = orio.localReply(`skill:${focused.name}`, "budget", "auto", focused.name);
+        append("orio", reply.text, reply.links);
+      } else {
+        const rec = store.active();
+        const greet = rec.char.hasData
+          ? `Olá! Pronto para analisar **${rec.profile.name}** (${rec.char.classe || "Exilado"} Nv.${rec.char.nivel ?? "–"}). Escolha um atalho acima ou me pergunte diretamente.`
+          : "Olá! Importe sua ficha em **Opções → Fontes** para eu sugerir melhorias baratas, gemas e joias.";
+        append("orio", greet);
+      }
+    } else if (focused && focused.name !== lastFocusedShown) {
+      // Usuário acabou de expandir uma nova gema na aba Gemas — mostra dicas dela uma única vez!
+      lastFocusedShown = focused.name;
+      const reply = orio.localReply(`skill:${focused.name}`, "budget", "auto", focused.name);
+      append("orio", reply.text, reply.links);
+    }
   };
 
   const presetLabels: Record<string, string> = {
-    audit: "Faça uma auditoria completa da minha build",
-    trade: "Sugira upgrades bons e baratos no Trade",
-    economy: "Mostre as cotações e estimativa de valores",
-    res: "Como fechar minhas resistências?",
-    buffs: "Quais buffs grátis ainda faltam?",
-    gems: "Analise minhas gemas, reforços e combos",
-    jewels: "Sugira melhorias e combinações de joias",
-    filter: "Gerar meu Loot Filter (.filter) personalizado"
+    upgrades: "Encontre melhorias baratas com itens novos para minha classe",
+    gems: "Sugira combinações de reforço (dano, área, cast e crítico)",
+    jewels: "Recomende joias ideais para minha classe",
+    res: "Como fechar minhas resistências gastando pouco?"
   };
 
   modal.addEventListener("click", e => {
@@ -219,9 +203,9 @@ export function mountOrioModal(): OrioModalController {
     if (target.id === "orio-close-btn") { modal.hidden = true; return; }
     if (target.id === "orio-clear-btn") {
       orio.history = [];
+      lastFocusedShown = "";
       const log = byId("orio-log");
       if (log) log.innerHTML = "";
-      initialized = false;
       ensureGreeting();
       return;
     }
@@ -234,13 +218,13 @@ export function mountOrioModal(): OrioModalController {
     if (target.id === "orio-key-save") {
       const k = byId<HTMLInputElement>("orio-key")?.value ?? "";
       orio.setSessionKey(k);
-      append("orio", k.trim() ? "**Chave salva!** Busca web com Gemini ativada." : "Chave limpa; usando motor local.");
+      append("orio", k.trim() ? "**Chave salva!** Gemini ativo." : "Chave limpa; modo local ativo.");
       return;
     }
     const pBtn = target.closest<HTMLElement>("[data-orio-preset]");
     if (pBtn?.dataset.orioPreset) {
       const p = pBtn.dataset.orioPreset;
-      void send(presetLabels[p] ?? "Analisar", p);
+      void send(presetLabels[p] ?? "Melhorias", p);
       return;
     }
     if (target.id === "orio-send") {
@@ -273,7 +257,7 @@ export function mountOrioModal(): OrioModalController {
     ensureGreeting();
     if (preset) {
       const label = preset.startsWith("skill:")
-        ? `Quais reforços, DPS e combos funcionam em ${preset.slice(6)}?`
+        ? `Quais combinações funcionam em ${preset.slice(6)}?`
         : (presetLabels[preset] ?? preset);
       void send(label, preset);
     }

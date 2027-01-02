@@ -246,6 +246,12 @@ byId("hero")?.addEventListener("change", e => {
 
 byId("gear")?.addEventListener("click", e => {
   const target = e.target as HTMLElement;
+  const gov = target.closest<HTMLElement>("[data-gov-toggle]");
+  if (gov?.dataset.govToggle) {
+    const k = gov.dataset.govToggle as "res" | "life" | "attr" | "speed" | "dmg";
+    store.setState(s => { s.gearOverlay[k] = !s.gearOverlay[k]; });
+    return;
+  }
   const setBtn = target.closest<HTMLElement>("[data-gear-set]");
   if (setBtn?.dataset.gearSet) {
     gearUi.set = Number(setBtn.dataset.gearSet) === 2 ? 2 : 1;

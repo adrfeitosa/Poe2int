@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-def exilioVersionName = System.getenv("EXILIO_VERSION_NAME") ?: "4.6.2"
-def exilioVersionCode = (System.getenv("EXILIO_VERSION_CODE") ?: "40602").toInteger()
+def exilioVersionName = System.getenv("EXILIO_VERSION_NAME") ?: "4.7.0"
+def exilioVersionCode = (System.getenv("EXILIO_VERSION_CODE") ?: "40700").toInteger()
 def hasReleaseKeystore = System.getenv("ANDROID_KEYSTORE_FILE") && file(System.getenv("ANDROID_KEYSTORE_FILE")).exists()
 
 android {

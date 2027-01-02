@@ -4,9 +4,11 @@ import type {
   AppState,
   CharacterProfile,
   CharacterStats,
+  GearOverlayConfig,
   OrioConfig,
   ProfileRecord,
-  PurchaseHint
+  PurchaseHint,
+  SourceAuthConfig
 } from "../types";
 import { DEFAULT_ECONOMY_RATES } from "./economy";
 import { emptyTree, normalizeLegacyGems, parseGggCharacterJson, parseNinjaCharacterJson } from "./parser";
@@ -64,10 +66,18 @@ export function createProfileRecord(name = "Exilado", partial: Partial<ProfileRe
   };
 }
 
+export function defaultGearOverlay(): GearOverlayConfig {
+  return { pos: "right", dir: "column", res: true, life: true, attr: false, speed: true, dmg: false };
+}
+
+export function defaultSourceAuth(): SourceAuthConfig {
+  return { allowGggSync: true, allowNinjaSync: true };
+}
+
 function defaultState(): AppState {
   const starter = createProfileRecord("Novo Exilado");
   return {
-    version: 45,
+    version: 47,
     profiles: [starter],
     activeProfileId: starter.id,
     lite: false,
@@ -76,6 +86,8 @@ function defaultState(): AppState {
     showNav: true,
     translateItems: true,
     heroModules: { defenses: true, resists: true, attrs: true, campaign: true },
+    gearOverlay: defaultGearOverlay(),
+    sourceAuth: defaultSourceAuth(),
     orio: defaultOrioConfig(),
     economy: { ...DEFAULT_ECONOMY_RATES },
     ggg: {
@@ -179,6 +191,8 @@ class AppStore {
           showNav: raw.showNav !== false,
           translateItems: raw.translateItems !== false,
           heroModules: { ...base.heroModules, ...((raw.heroModules as Partial<AppState["heroModules"]>) ?? {}) },
+          gearOverlay: { ...base.gearOverlay, ...((raw.gearOverlay as Partial<AppState["gearOverlay"]>) ?? {}) },
+          sourceAuth: { ...base.sourceAuth, ...((raw.sourceAuth as Partial<AppState["sourceAuth"]>) ?? {}) },
           orio: { ...base.orio, ...((raw.orio as Partial<AppState["orio"]>) ?? {}) },
           economy: { ...base.economy, ...((raw.economy as Partial<AppState["economy"]>) ?? {}) },
           ggg: { ...base.ggg, ...((raw.ggg as Partial<AppState["ggg"]>) ?? {}) },
@@ -261,7 +275,7 @@ class AppStore {
       autoAdded = auto.added;
       rec.hist = [...rec.hist, { nivel: result.char.nivel, vida: result.char.vida, dps: result.char.fullDps, source: result.char.source, data: result.char.data }].slice(-20);
     });
-    const label = result.char.source === "ggg" ? "API oficial da GGG" : "poe.ninja";
+    const label = result.char.source === "ggg" ? "Path of Exile" : "poe.ninja";
     return autoAdded
       ? `"${result.name}" atualizado via ${label} (+${autoAdded} marcos de campanha detectados)!`
       : `"${result.name}" atualizado via ${label}!`;
@@ -269,7 +283,7 @@ class AppStore {
 
   // Serialização usada pelo Google Drive sync (opcional)
   serializeForCloud(): string {
-    return JSON.stringify({ app: "Exílio", version: "4.6.2", data: this.state });
+    return JSON.stringify({ app: "Exílio", version: "4.7.0", data: this.state });
   }
 
   restoreFromCloud(text: string): string {
@@ -285,7 +299,9 @@ class AppStore {
       orio: { ...base.orio, ...(parsed.data.orio ?? {}) },
       economy: { ...base.economy, ...(parsed.data.economy ?? {}) },
       ggg: { ...base.ggg, ...(parsed.data.ggg ?? {}) },
-      heroModules: { ...base.heroModules, ...(parsed.data.heroModules ?? {}) }
+      heroModules: { ...base.heroModules, ...(parsed.data.heroModules ?? {}) },
+      gearOverlay: { ...base.gearOverlay, ...(parsed.data.gearOverlay ?? {}) },
+      sourceAuth: { ...base.sourceAuth, ...(parsed.data.sourceAuth ?? {}) }
     };
     if (!this.state.profiles.some(p => p.id === this.state.activeProfileId)) {
       this.state.activeProfileId = this.state.profiles[0].id;

@@ -10,6 +10,7 @@ import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, p
 import { repoeCompatibleSupports, repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
 import { createEmptyChar, store } from "../src/services/store";
 import { compareSemver, extractReleaseInfo } from "../src/services/updater";
+import { formatSupportTier } from "../src/ui/gems";
 
 describe("Campaign PoE2 1.0", () => {
   it("contains all 31 permanent rewards", () => {
@@ -248,7 +249,7 @@ describe("repoe-fork/poe2 integration", () => {
     const reply = recommendSupportsForSkill("Spark", ["Pierce"]);
     expect(reply.tag).toBe("gems");
     expect(reply.text).toContain("Foco Elemental");
-    expect(reply.text).toContain("Combinação mais usada pela comunidade");
+    expect(reply.text).toContain("Combo popular da comunidade");
     expect(reply.text).toContain("Spark + Pierce");
 
     setRepoeDataForTest({ items: null, gems: null, gemLinks: null, tree: null });
@@ -325,7 +326,7 @@ describe("Economy, Campaign Auto-Detect & Jewels Advisor (v4.5)", () => {
     expect(reply.tag).toBe("jewels");
     expect(reply.text).toContain("Emerald");
     expect(reply.text).toContain("Resistência Elemental");
-    expect(reply.links?.[0].url).toContain("jewel");
+    expect(reply.links).toBeUndefined();
   });
 });
 
@@ -435,3 +436,49 @@ describe("Capacitor APK updater (GitHub Releases)", () => {
     expect(info.apkSize).toBe(5_242_880);
   });
 });
+
+describe("Exílio v4.7.0 (Roman Tiers, Smart Orio & Direct Upgrades)", () => {
+  it("formats support gem tiers in Roman numerals (I-V)", () => {
+    const mk = (name: string, level: number | null) => ({
+      name, level, quality: null, enabled: true, isSupport: true,
+      dps: null, avgDmg: null, castSpeed: null, critChance: null, spirit: null
+    });
+    expect(formatSupportTier(mk("Martial Tempo", 1))).toBe("Tier I");
+    expect(formatSupportTier(mk("Close Combat II", 1))).toBe("Tier II");
+    expect(formatSupportTier(mk("Primal Armament", 3))).toBe("Tier III");
+    expect(formatSupportTier(mk("Elemental Focus", 5))).toBe("Tier V");
+    expect(formatSupportTier(mk("Legacy Support", 20))).toBe("Nv.20");
+  });
+
+  it("syncs focused skill and suggests direct upgrades without Trade URL spam", () => {
+    store.active().char = {
+      ...createEmptyChar(),
+      hasData: true,
+      classe: "Invoker",
+      nivel: 82,
+      fogo: 55,
+      gelo: 75,
+      raio: 75,
+      caos: 10,
+      resIncludesPenalty: true,
+      itens: {
+        "Ring 1": { r: "MAGIC", n: "Iron Ring", b: "Iron Ring", m: ["+10 to maximum Life"] }
+      }
+    };
+    orio.setFocusedSkill("Ice Strike", ["Close Combat"]);
+    expect(orio.getFocusedSkill()?.name).toBe("Ice Strike");
+
+    const up = orio.recommendUpgradesDirect("Ring 1");
+    expect(up.tag).toBe("upgrades");
+    expect(up.text).toContain("Ring 1");
+    expect(up.text).toContain("Ex");
+    expect(up.text).not.toContain("undefined");
+    expect(up.links).toBeUndefined();
+
+    const chat = orio.localReply("chat", "budget", "auto", "como vai voce hoje?");
+    expect(chat.tag).toBe("chat");
+    expect(chat.text).not.toContain("Auditoria do Orio");
+    orio.setFocusedSkill("");
+  });
+});
+

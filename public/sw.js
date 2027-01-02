@@ -1,4 +1,4 @@
-const CACHE = "exilio-v4.6.2";
+const CACHE = "exilio-v4.7.0";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", event => {

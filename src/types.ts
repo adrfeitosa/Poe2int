@@ -20,6 +20,24 @@ export interface EconomyRates {
   updatedAt: number;
 }
 
+export type GearOverlayPos = "right" | "left" | "top" | "bottom";
+export type GearOverlayDir = "column" | "row";
+
+export interface GearOverlayConfig {
+  pos: GearOverlayPos;
+  dir: GearOverlayDir;
+  res: boolean;
+  life: boolean;
+  attr: boolean;
+  speed: boolean;
+  dmg: boolean;
+}
+
+export interface SourceAuthConfig {
+  allowGggSync: boolean;
+  allowNinjaSync: boolean;
+}
+
 export interface OrioConfig {
   defaultMode: "local" | "gemini";
   persistKey: boolean;
@@ -228,6 +246,8 @@ export interface AppState {
   showNav: boolean;
   translateItems: boolean;
   heroModules: HeroModules;
+  gearOverlay: GearOverlayConfig;
+  sourceAuth: SourceAuthConfig;
   orio: OrioConfig;
   economy: EconomyRates;
   ggg: GggApiConfig;
@@ -250,7 +270,7 @@ export interface OrioReply {
   text: string;
   links?: ActionLink[];
   downloadFile?: OrioDownload;
-  tag?: "audit" | "trade" | "res" | "buffs" | "gems" | "jewels" | "economy" | "compare" | "filter" | "knowledge" | "gemini";
+  tag?: "audit" | "trade" | "upgrades" | "chat" | "res" | "buffs" | "gems" | "jewels" | "economy" | "compare" | "filter" | "knowledge" | "gemini";
   verdict?: "up" | "even" | "down";
 }
 

@@ -1,9 +1,10 @@
 import { formatCompactNumber, translateGemName, tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
+import { orio } from "../services/orio";
 import { normalizeLegacyGems } from "../services/parser";
 import { repoeCompatibleSupports, repoeGemMeta, repoeSupportDesc } from "../services/repoe";
 import { store } from "../services/store";
-import type { SkillGroup } from "../types";
+import type { GemDetail, SkillGroup } from "../types";
 import { byId, esc } from "./dom";
 
 export type GemFilterMode = "all" | "active" | "support" | "dps";
@@ -13,6 +14,21 @@ export interface GemsUiState {
   mode: GemFilterMode;
   expandedIds: string[];
   allExpanded: boolean;
+}
+
+const ROMAN_TIERS = ["", "I", "II", "III", "IV", "V"];
+
+// Em PoE2 gemas de reforço usam tiers em algarismos romanos (I–V) em vez de "Nv.1"
+export function formatSupportTier(sup: GemDetail): string {
+  const m = sup.name.trim().match(/\s+(I|II|III|IV|V)$/i);
+  if (m) return `Tier ${m[1].toUpperCase()}`;
+  if (sup.level !== null && sup.level >= 1 && sup.level <= 5) {
+    return `Tier ${ROMAN_TIERS[sup.level]}`;
+  }
+  if (sup.level !== null && sup.level > 5) {
+    return `Nv.${sup.level}`;
+  }
+  return "";
 }
 
 export function renderGems(ui: GemsUiState, onChange: () => void): void {
@@ -48,8 +64,11 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
 
   host.innerHTML = `
     <div class="sec-head-row">
-      <h2>${esc(tr(lang, "gems"))} <span class="badge gold">${groups.length} ${esc(tr(lang, "activeGems"))}</span> <span class="badge">${totalSupports} ${esc(tr(lang, "supports"))}</span></h2>
-      ${c.fullDps ? `<span class="badge ok">DPS ${formatCompactNumber(c.fullDps)}</span>` : ""}
+      <h2>${esc(tr(lang, "gems"))} <span class="badge gold">${groups.length}</span> <span class="badge">${totalSupports} ref.</span></h2>
+      ${groups.length ? `
+        <button type="button" class="btn-xs gem-expand-all" id="btn-gems-toggle-all" aria-pressed="${anyExpanded}">
+          ${anyExpanded ? "▴ Compactar" : "▾ Ampliar"}
+        </button>` : ""}
     </div>
 
     ${groups.length ? `
@@ -63,9 +82,6 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
             ["dps", tr(lang, "withDps")]
           ] as const).map(([k, lbl]) => `<button type="button" class="btn-xs" data-gem-mode="${k}" aria-pressed="${ui.mode === k}">${esc(lbl)}</button>`).join("")}
         </div>
-        <button type="button" class="btn-xs gem-expand-all" id="btn-gems-toggle-all" aria-pressed="${anyExpanded}">
-          ${anyExpanded ? "▴ Compactar" : "▾ Ampliar"}
-        </button>
       </div>
     ` : ""}
 
@@ -126,17 +142,18 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
                         const sIcon = s.iconUrl || repoeGemMeta(s.name)?.icon || "";
                         const label = isPt ? sPt : s.name;
                         const desc = repoeSupportDesc(s.name);
-                        const meta = [s.level ? `Nv.${s.level}` : "", s.quality ? `+${s.quality}%` : ""].filter(Boolean).join(" · ");
+                        const tierLbl = formatSupportTier(s);
+                        const meta = [tierLbl, s.quality ? `+${s.quality}%` : ""].filter(Boolean).join(" · ");
                         return `
                           <div class="sup-row">
                             <span class="sup-row-ico">${sIcon ? `<img src="${esc(sIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="sup-ico">` : uiIc("jewel")}</span>
                             <div class="sup-row-body">
                               <div class="sup-row-top">
                                 <strong>${esc(label)}</strong>
-                                ${meta ? `<small class="badge">${esc(meta)}</small>` : ""}
+                                ${meta ? `<small class="badge gold">${esc(meta)}</small>` : ""}
                               </div>
                               ${isPt && sPt.toLowerCase() !== s.name.toLowerCase() ? `<small class="mut">${esc(s.name)}</small>` : ""}
-                              ${desc ? `<p class="sup-desc">${esc(desc)}</p>` : ""}
+                              ${desc ? `<p class="sup-desc">${esc(desc)}</p>` : `<p class="sup-desc mut">Descrição indisponível neste índice.</p>`}
                             </div>
                           </div>`;
                       }).join("")}
@@ -145,7 +162,7 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
 
                 ${compat?.suggested.length ? `
                   <div class="sup-list compat-list">
-                    <div class="sup-lbl">Compatíveis p/ testar (repoe-fork/poe2)</div>
+                    <div class="sup-lbl">Compatíveis no DB (Área · Dano · Veloc.)</div>
                     <div class="sup-chips">
                       ${compat.suggested.slice(0, 6).map(s => `
                         <span class="sup-chip compat" title="${esc(s.desc || s.name)}">
@@ -154,16 +171,10 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
                         </span>`).join("")}
                     </div>
                   </div>` : ""}
-
-                <div class="skill-foot">
-                  <button type="button" class="btn-xs btn-primary" data-ask-orio-skill="${esc(g.active.name)}">✦ Orio: reforços &amp; combos</button>
-                </div>
               </div>` : ""}
           </div>`;
       }).join("")
       : `<p class="mut">${esc(tr(lang, "noGems"))}</p>`}
-
-    ${groups.length && !c.fullDps ? `<p class="opt-hint" style="text-align:left">Dica: ao importar o código do <b>poe.ninja</b> (PoB), o DPS, Dano médio e nível/qualidade das gemas aparecem automaticamente.</p>` : ""}
   `;
 
   host.querySelectorAll<HTMLImageElement>("img[data-gem-fb]").forEach(img => {
@@ -202,14 +213,19 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
     btn.onclick = () => {
       const id = btn.dataset.gemToggle;
       if (!id) return;
+      const opening = !ui.expandedIds.includes(id) && !ui.allExpanded;
       if (ui.allExpanded) {
-        // Sai do modo "todos abertos" mantendo os demais abertos exceto o clicado
         ui.allExpanded = false;
         ui.expandedIds = filtered.map(g => g.id).filter(x => x !== id);
       } else if (ui.expandedIds.includes(id)) {
         ui.expandedIds = ui.expandedIds.filter(x => x !== id);
       } else {
         ui.expandedIds = [...ui.expandedIds, id];
+      }
+      // Orio inteligente: ao expandir uma gema, já sincroniza o contexto silenciosamente p/ quando abrir o chat
+      if (opening) {
+        const g = filtered.find(x => x.id === id);
+        if (g) orio.setFocusedSkill(g.active.name, g.supports.map(s => s.name));
       }
       onChange();
     };

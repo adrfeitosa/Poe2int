@@ -258,7 +258,32 @@ export function repoeGemLink(name: string): RepoeGemLinkInfo | null {
 }
 
 export function repoeSupportDesc(name: string): string {
-  return repoeGemLink(name)?.desc ?? "";
+  const direct = repoeGemLink(name)?.desc;
+  if (direct) return direct;
+  if (!gemLinksMap || !name) return "";
+  const clean = keyOf(stripGemSuffix(name));
+  const revEn = ptGemToEnMap.get(clean) ?? "";
+  for (const target of [revEn, clean]) {
+    if (!target || target.length < 4) continue;
+    for (const [k, tuple] of Object.entries(gemLinksMap)) {
+      if (tuple[2] && (k === target || k.startsWith(target) || target.startsWith(k))) {
+        return tuple[2];
+      }
+    }
+  }
+  return "";
+}
+
+export function repoeFindTreeNodeByName(name: string): RepoeTreeNode | null {
+  if (!treeMap || !name) return null;
+  const q = keyOf(name);
+  if (!q) return null;
+  for (const [id, hit] of Object.entries(treeMap)) {
+    if (keyOf(hit[0]) === q || (hit[1] && keyOf(hit[1]) === q)) {
+      return { id, en: hit[0], pt: hit[1] || hit[0], kind: hit[2], icon: toArtUrl(hit[3]), asc: hit[4] || "" };
+    }
+  }
+  return null;
 }
 
 export function repoeCompatibleSupports(activeName: string, equippedNames: string[] = []): CompatibleSupportsResult {

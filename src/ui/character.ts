@@ -1,6 +1,6 @@
 import { ACT_META, autoDetectCampaignFromStats, calcPoE2ResPenalty, computeCampaignSummary } from "../data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../data/classes";
-import { formatCompactNumber, tr } from "../data/i18n";
+import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
 import { DEFAULT_LEAGUE } from "../data/slots";
 import { clamp, store } from "../services/store";
@@ -93,19 +93,6 @@ export function renderCharacter(ui: CharacterUiState): void {
       : (destreza !== null ? `+${destreza * 5} Precisão` : "Precisão (+5/Destreza)");
     const intBonus = intel !== null ? `+${intel * 2} Mana máx.` : "Mana máx. (+2/Int.)";
 
-    // Cálculo de DPS total, média entre habilidades com DPS e dano médio por acerto
-    const dpsList = (c.skills ?? [])
-      .map(s => safeNum(s.dps))
-      .filter((n): n is number => n !== null && n > 0);
-    const fullDps = safeNum(c.fullDps);
-    const avgSkillDps = dpsList.length
-      ? Math.round(dpsList.reduce((acc, n) => acc + n, 0) / dpsList.length)
-      : fullDps;
-    const avgDmg = safeNum(c.avgDmg)
-      ?? (c.skills ?? []).map(s => safeNum(s.avgDmg)).find((n): n is number => n !== null && n > 0)
-      ?? null;
-    const hasDpsStrip = Boolean(fullDps || avgSkillDps || avgDmg);
-
     const resRows: Array<{ label: string; ico: string; raw: number | null; effVal: number | null; over: number | null; col: string; cap: number }> = [
       { label: tr(lang, "fire"), ico: "fire", raw: safeNum(c.fogo), effVal: eff(c.fogo), over: safeNum(c.fogoOverCap), col: "var(--fire)", cap: 75 },
       { label: tr(lang, "cold"), ico: "cold", raw: safeNum(c.gelo), effVal: eff(c.gelo), over: safeNum(c.geloOverCap), col: "var(--cold)", cap: 75 },
@@ -158,24 +145,6 @@ export function renderCharacter(ui: CharacterUiState): void {
           <h2>${uiIc("shield")} ${esc(tr(lang, "defsAndAttrs"))}</h2>
           ${c.hasData ? `<span class="badge ok">DB verificado</span>` : ""}
         </div>
-        ${hasDpsStrip ? `
-          <div class="dps-avg-strip">
-            <div class="dps-avg-item main">
-              <span>DPS Principal</span>
-              <b>${fullDps ? esc(formatCompactNumber(fullDps)) : "–"}</b>
-              ${fullDps ? `<small>${fullDps.toLocaleString("pt-BR")} / s</small>` : ""}
-            </div>
-            <div class="dps-avg-item">
-              <span>Média DPS ${dpsList.length > 1 ? `(${dpsList.length} skills)` : ""}</span>
-              <b>${avgSkillDps ? esc(formatCompactNumber(avgSkillDps)) : "–"}</b>
-              ${avgSkillDps ? `<small>${avgSkillDps.toLocaleString("pt-BR")} / s</small>` : ""}
-            </div>
-            <div class="dps-avg-item">
-              <span>Dano Médio</span>
-              <b>${avgDmg ? esc(formatCompactNumber(avgDmg)) : "–"}</b>
-              ${avgDmg ? `<small>${avgDmg.toLocaleString("pt-BR")} / acerto</small>` : `<small>Sem leitura DB</small>`}
-            </div>
-          </div>` : ""}
         <div class="stat-rich-grid">
           ${statCards.map(s => `
             <div class="stat-rich-card" style="--sc:${s.col}">

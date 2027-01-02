@@ -156,3 +156,20 @@ export function recommendBasesForSlot(
 
   return candidates.slice(0, limit).map(({ en, pt, dropLevel, armour, evasion, es }) => ({ en, pt, dropLevel, armour, evasion, es }));
 }
+
+export function lookupPassiveDescByName(name: string): { en: string; pt: string; desc: string; asc: string } | null {
+  if (!bundle || !name) return null;
+  const q = norm(name);
+  if (!q) return null;
+  for (const [en, pt, , desc, asc] of bundle.passives) {
+    if (norm(en) === q || (pt && norm(pt) === q)) {
+      return { en, pt: pt || en, desc, asc };
+    }
+  }
+  for (const [en, pt, , desc, asc] of bundle.passives) {
+    if (norm(en).includes(q) || (pt && norm(pt).includes(q))) {
+      return { en, pt: pt || en, desc, asc };
+    }
+  }
+  return null;
+}
