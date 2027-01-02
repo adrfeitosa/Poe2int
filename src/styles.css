@@ -785,4 +785,8 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
 .act-endgame-right{width:96px;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .act-endgame-right .prog-track{width:100%}
 
+.ai-dl-btn{background:#122c24;border-color:#3ddc8477;color:#8ef3bb;font-weight:700;cursor:pointer}
+.ai-dl-btn:hover{background:#1a3d31;border-color:var(--ok)}
+.ai-msg-body code{padding:1px 5px;border-radius:5px;background:#0a0f1a;border:1px solid #ffffff1c;font-size:.78em;color:var(--gold2)}
+
 .sys-footer{margin-top:16px;padding:10px 4px 4px;text-align:center;font-size:.78rem;color:var(--mut);border-top:1px solid #ffffff0d}

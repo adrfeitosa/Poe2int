@@ -6,6 +6,7 @@ export type SysTabId = "options" | "agent" | "connections" | "account";
 export type QuestFilter = "all" | "pending" | "choices";
 export type BudgetTier = "budget" | "mid" | "endgame";
 export type OrioPersona = "direct" | "detailed" | "economist";
+export type GoalPreset = "balanced" | "league_start" | "zoom_mapper" | "boss_killer" | "hc_tank";
 export type DataSourceId = "ninja" | "ggg";
 export type CurrencyId = "exalted" | "divine" | "chaos" | "regal" | "alchemy" | "vaal";
 
@@ -23,6 +24,8 @@ export interface OrioConfig {
   defaultMode: "local" | "gemini";
   persistKey: boolean;
   persona: OrioPersona;
+  goalPreset: GoalPreset;
+  farmRateExPerHour: number;
   defaultBudget: BudgetTier;
   autoAlertRes: boolean;
   autoSuggestGems: boolean;
@@ -237,10 +240,17 @@ export interface ActionLink {
   url: string;
 }
 
+export interface OrioDownload {
+  filename: string;
+  content: string;
+  label: string;
+}
+
 export interface OrioReply {
   text: string;
   links?: ActionLink[];
-  tag?: "audit" | "trade" | "res" | "buffs" | "gems" | "jewels" | "economy" | "compare" | "gemini";
+  downloadFile?: OrioDownload;
+  tag?: "audit" | "trade" | "res" | "buffs" | "gems" | "jewels" | "economy" | "compare" | "filter" | "knowledge" | "gemini";
   verdict?: "up" | "even" | "down";
 }
 
@@ -248,6 +258,7 @@ export interface OrioMessage {
   role: "user" | "orio";
   text: string;
   links?: ActionLink[];
+  downloadFile?: OrioDownload;
   verdict?: "up" | "even" | "down";
   at: number;
 }

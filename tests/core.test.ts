@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { ACT_META, autoDetectCampaignFromStats, buildDefaultQuests, calcPassivePointBudget, calcPoE2ResPenalty, CAMPAIGN_CATALOG, computeCampaignSummary, formatActLabel, MAX_PASSIVE_POINTS, mergeCampaignDefaults } from "../src/data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../src/data/classes";
 import { formatCompactNumber, translateGemName, translatePtText } from "../src/data/i18n";
-import { convertCurrency, DEFAULT_ECONOMY_RATES, estimateItemValue, parseCurrencyQuery } from "../src/services/economy";
-import { buildTradeUrl, comparePastedItem, looksLikePastedItem, parseItemModStats, recommendJewels, recommendSupportsForSkill } from "../src/services/orio";
+import { convertCurrency, DEFAULT_ECONOMY_RATES, estimateItemValue, formatFarmTime, parseCurrencyQuery } from "../src/services/economy";
+import { generateBuildFilter } from "../src/services/filter-gen";
+import { recommendBasesForSlot, searchKnowledge, setKnowledgeDataForTest } from "../src/services/knowledge";
+import { buildTradeUrl, comparePastedItem, estimateEhp, looksLikePastedItem, orio, parseItemModStats, recommendJewels, recommendSupportsForSkill } from "../src/services/orio";
 import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
 import { repoeCompatibleSupports, repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
 import { createEmptyChar, store } from "../src/services/store";
@@ -323,5 +325,88 @@ describe("Economy, Campaign Auto-Detect & Jewels Advisor (v4.5)", () => {
     expect(reply.text).toContain("Emerald");
     expect(reply.text).toContain("Resistência Elemental");
     expect(reply.links?.[0].url).toContain("jewel");
+  });
+});
+
+describe("Orio Brain v4.6 (RAG, Filter Gen, EHP What-If & Farm Time)", () => {
+  it("searches uniques, bases and PT-BR keystones in local knowledge index", () => {
+    setKnowledgeDataForTest({
+      uniques: [["Bramblejack", "Espinhoral", "Body Armour"]],
+      bases: [
+        ["Glorious Plate", "Placa Gloriosa", "Body Armour", 61, 467, 0, 0],
+        ["Waxed Jacket", "Jaqueta Encerada", "Body Armour", 52, 0, 210, 120]
+      ],
+      passives: [["Zealot's Oath", "Juramento do Fanático", "k", "O excesso de vida regenerada é aplicado ao escudo de energia.", ""]]
+    });
+
+    const uHit = searchKnowledge("espinhoral");
+    expect(uHit[0]?.en).toBe("Bramblejack");
+    expect(uHit[0]?.type).toBe("unique");
+
+    const kHit = searchKnowledge("zealot");
+    expect(kHit[0]?.pt).toBe("Juramento do Fanático");
+    expect(kHit[0]?.detail).toContain("escudo de energia");
+
+    const armBases = recommendBasesForSlot("Body Armour", 70, "armour", 2);
+    expect(armBases[0]?.en).toBe("Glorious Plate");
+
+    setKnowledgeDataForTest(null);
+  });
+
+  it("formats farm time and computes What-If EHP accurately", () => {
+    expect(formatFarmTime(0, 35)).toBe("0 min");
+    expect(formatFarmTime(18, 36)).toBe("~30 min");
+    expect(formatFarmTime(70, 35)).toBe("~2.0h");
+    expect(formatFarmTime(400, 35)).toBe("~11h");
+
+    const char = {
+      ...createEmptyChar(),
+      hasData: true,
+      nivel: 80,
+      vida: 2000,
+      escudo: 1000,
+      fogo: 75,
+      gelo: 75,
+      raio: 75,
+      caos: 0,
+      resIncludesPenalty: true
+    };
+    const ehp = estimateEhp(char);
+    expect(ehp.pool).toBe(3000);
+    expect(ehp.elemEhp).toBe(12000);
+    expect(ehp.chaosEhp).toBe(3000);
+  });
+
+  it("generates valid PoE2 1.0 .filter tailored to build gaps", () => {
+    setKnowledgeDataForTest({
+      uniques: [],
+      bases: [["Velvet Slippers", "Chinelos de Veludo", "Boots", 58, 0, 0, 120]],
+      passives: []
+    });
+    const char = {
+      ...createEmptyChar(),
+      hasData: true,
+      classe: "Stormweaver",
+      nivel: 88,
+      escudo: 2600,
+      armadura: 0,
+      evasao: 0,
+      fogo: 60,
+      gelo: 75,
+      raio: 75
+    };
+    const f = generateBuildFilter("DriiTest", "Conquerors of Wraeclast", char, ["Boots", "Ring 1"], ["Fogo"], "zoom_mapper");
+    expect(f.filename).toBe("exilio-driitest-poe2.filter");
+    expect(f.content).toContain("Divine Orb");
+    expect(f.content).toContain("Sapphire");
+    expect(f.content).toContain("Velvet Slippers");
+    expect(f.content).toContain("Hide");
+
+    store.active().char = char;
+    const reply = orio.formatFilterReply();
+    expect(reply.downloadFile?.filename).toContain(".filter");
+    expect(reply.tag).toBe("filter");
+
+    setKnowledgeDataForTest(null);
   });
 });

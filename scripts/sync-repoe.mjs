@@ -169,6 +169,79 @@ async function main() {
     tree[hash] = entry;
   }
 
+  // 4) Base de Conhecimento compacta p/ Orio RAG & Gerador de Filtro (.filter)
+  // Baixa traduções PT-BR de passivas/keystones (opcional, falha graciosa)
+  let passiveDescById = new Map();
+  try {
+    const statTrans = await fetchJson("Portuguese/stat_translations/passive_skill_stat_descriptions.json");
+    if (Array.isArray(statTrans)) {
+      for (const block of statTrans) {
+        const str = block?.Portuguese?.[0]?.string || "";
+        if (!str || !Array.isArray(block.ids)) continue;
+        const clean = cleanWikiText(str.replace(/\n/g, " · "));
+        for (const sid of block.ids) {
+          if (sid && !passiveDescById.has(sid)) passiveDescById.set(sid, clean);
+        }
+      }
+    }
+  } catch {
+    // Segue sem descrições se endpoint indisponível
+  }
+
+  const kUniques = [];
+  const seenUnique = new Set();
+  for (const [id, u] of Object.entries(uniquesEn)) {
+    if (!u || !u.name || u.is_alternate_art) continue;
+    const uk = keyOf(u.name);
+    if (seenUnique.has(uk)) continue;
+    seenUnique.add(uk);
+    const pt = uniquesPt[id]?.name || u.name;
+    kUniques.push([u.name, pt === u.name ? "" : pt, String(u.item_class || "")]);
+  }
+
+  const kBases = [];
+  const seenBase = new Set();
+  for (const [id, b] of Object.entries(baseEn)) {
+    if (!b || !b.name || b.release_state === "unreleased") continue;
+    if (!KEEP_ITEM_CLASSES.has(b.item_class)) continue;
+    const bk = keyOf(b.name);
+    if (seenBase.has(bk)) continue;
+    seenBase.add(bk);
+    const pt = basePt[id]?.name || b.name;
+    const p = b.properties || {};
+    const arm = p.armour?.max || 0;
+    const eva = p.evasion?.max || 0;
+    const es = p.energy_shield?.max || 0;
+    kBases.push([b.name, pt === b.name ? "" : pt, String(b.item_class || ""), Number(b.drop_level || 0), arm, eva, es]);
+  }
+
+  const kPassives = [];
+  const seenPassive = new Set();
+  for (const [hash, node] of Object.entries(passivesEn)) {
+    if (!node || !node.name || node.is_icon_only || node.atlas_group) continue;
+    const isK = Boolean(node.is_keystone);
+    const isA = Boolean(node.ascendancy);
+    if (!isK && !isA) continue;
+    const pk = keyOf(node.name);
+    if (seenPassive.has(pk)) continue;
+    seenPassive.add(pk);
+    const ptName = passivesPt[hash]?.name || node.name;
+    const descs = [];
+    for (const sid of Object.keys(node.stats || {})) {
+      const d = passiveDescById.get(sid);
+      if (d) descs.push(d);
+    }
+    const kind = isK ? "k" : "a";
+    const desc = descs.join(" · ").slice(0, 220);
+    kPassives.push([node.name, ptName === node.name ? "" : ptName, kind, desc, String(node.ascendancy || "")]);
+  }
+
+  const knowledge = {
+    uniques: kUniques,
+    bases: kBases,
+    passives: kPassives
+  };
+
   const meta = {
     source: "repoe-fork/poe2",
     license: "MIT",
@@ -179,7 +252,10 @@ async function main() {
       items: Object.keys(items).length,
       gems: Object.keys(gems).length,
       gemLinks: Object.keys(gemLinks).length,
-      treeNodes: Object.keys(tree).length
+      treeNodes: Object.keys(tree).length,
+      uniques: kUniques.length,
+      bases: kBases.length,
+      knowledgePassives: kPassives.length
     }
   };
 
@@ -188,7 +264,8 @@ async function main() {
     writeFile(resolve(OUT, "items.json"), JSON.stringify(items)),
     writeFile(resolve(OUT, "gems.json"), JSON.stringify(gems)),
     writeFile(resolve(OUT, "gem-links.json"), JSON.stringify(gemLinks)),
-    writeFile(resolve(OUT, "tree.json"), JSON.stringify(tree))
+    writeFile(resolve(OUT, "tree.json"), JSON.stringify(tree)),
+    writeFile(resolve(OUT, "knowledge.json"), JSON.stringify(knowledge))
   ]);
 
   console.log("Concluído:", meta);

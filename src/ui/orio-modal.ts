@@ -1,6 +1,7 @@
-import { orio } from "../services/orio";
+import { downloadTextFile } from "../services/filter-gen";
+import { GOAL_PRESETS, orio } from "../services/orio";
 import { store } from "../services/store";
-import type { ActionLink, BudgetTier } from "../types";
+import type { ActionLink, BudgetTier, OrioDownload } from "../types";
 import { byId, esc, toast } from "./dom";
 
 export interface OrioModalController {
@@ -16,12 +17,13 @@ const PERSONA_LABELS: Record<string, string> = {
   economist: "Economista"
 };
 
-// Renderiza **negrito**, *itálico* e bullets com escape seguro contra XSS
+// Renderiza **negrito**, *itálico*, `código` e quebras de linha com escape seguro contra XSS
 function formatOrioHtml(raw: string): string {
   const escaped = esc(raw);
   return escaped
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
     .replace(/\n/g, "<br>");
 }
 
@@ -40,6 +42,7 @@ export function mountOrioModal(): OrioModalController {
         <div class="ai-head-title">
           <b>✦ Orio</b>
           <span id="orio-persona-badge" class="badge gold"></span>
+          <span id="orio-goal-badge" class="badge ok"></span>
         </div>
         <small id="orio-mode-lbl" class="ai-sub">Inteligência local PoE2</small>
       </div>
@@ -75,6 +78,7 @@ export function mountOrioModal(): OrioModalController {
       <button type="button" data-orio-preset="res">🛡️ Resist.</button>
       <button type="button" data-orio-preset="gems">💎 Gemas</button>
       <button type="button" data-orio-preset="jewels">💠 Joias</button>
+      <button type="button" data-orio-preset="filter">🧹 Filtro</button>
       <button type="button" data-orio-preset="buffs">🏆 Buffs</button>
     </div>
     <div class="ai-key-row" id="orio-key-wrap" hidden>
@@ -83,7 +87,7 @@ export function mountOrioModal(): OrioModalController {
     </div>
     <div class="ai-log" id="orio-log" aria-live="polite"></div>
     <div class="ai-send-row">
-      <textarea id="orio-input" rows="1" placeholder="Pergunte, converta moedas (2 div em ex) ou cole um item..."></textarea>
+      <textarea id="orio-input" rows="1" placeholder="Pergunte, busque único/keystone, converta moeda ou cole um item..."></textarea>
       <button type="button" id="orio-send" class="btn-primary">Enviar</button>
     </div>
   `;
@@ -94,21 +98,34 @@ export function mountOrioModal(): OrioModalController {
     if (budgetSel) budgetSel.value = cfg.defaultBudget;
     const personaBadge = byId("orio-persona-badge");
     if (personaBadge) personaBadge.textContent = PERSONA_LABELS[cfg.persona] ?? "Economista";
+    const goalBadge = byId("orio-goal-badge");
+    if (goalBadge) goalBadge.textContent = GOAL_PRESETS[cfg.goalPreset || "balanced"].short;
     const modeBtn = byId("orio-mode-btn");
     const modeLbl = byId("orio-mode-lbl");
     const keyWrap = byId("orio-key-wrap");
     if (modeBtn) modeBtn.textContent = useGemini ? "Modo local" : "Gemini IA";
-    if (modeLbl) modeLbl.textContent = useGemini ? "Gemini Helium + Busca Web" : "Motor local + repoe-fork/poe2";
+    if (modeLbl) modeLbl.textContent = useGemini ? "Gemini Helium + Ferramentas Locais & Web" : "Orio Brain local + repoe-fork/poe2";
     if (keyWrap) keyWrap.hidden = !useGemini;
   };
 
-  const renderReplyExtras = (container: HTMLElement, rawText: string, links?: ActionLink[]): void => {
+  const renderReplyExtras = (container: HTMLElement, rawText: string, links?: ActionLink[], downloadFile?: OrioDownload): void => {
     const foot = document.createElement("div");
     foot.className = "ai-msg-foot";
-    if (links?.length) {
+    if (links?.length || downloadFile) {
       const box = document.createElement("div");
       box.className = "ai-card-links";
-      for (const l of links) {
+      if (downloadFile) {
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "ai-trade-btn ai-dl-btn";
+        dlBtn.textContent = downloadFile.label;
+        dlBtn.addEventListener("click", () => {
+          downloadTextFile(downloadFile.filename, downloadFile.content);
+          toast(`Filtro ${downloadFile.filename} baixado!`, "ok");
+        });
+        box.appendChild(dlBtn);
+      }
+      for (const l of links ?? []) {
         const a = document.createElement("a");
         a.className = "ai-trade-btn";
         a.href = l.url;
@@ -132,7 +149,7 @@ export function mountOrioModal(): OrioModalController {
     container.appendChild(foot);
   };
 
-  const append = (role: "user" | "orio", text: string, links?: ActionLink[], verdict?: string): HTMLElement => {
+  const append = (role: "user" | "orio", text: string, links?: ActionLink[], verdict?: string, downloadFile?: OrioDownload): HTMLElement => {
     const log = byId("orio-log")!;
     const div = document.createElement("div");
     div.className = `ai-msg ${role === "user" ? "usr" : "bot"} ${verdict ? `verdict-${verdict}` : ""}`;
@@ -142,7 +159,7 @@ export function mountOrioModal(): OrioModalController {
       content.innerHTML = formatOrioHtml(text);
       div.appendChild(content);
       if (text !== "Orio está analisando sua build e o mercado...") {
-        renderReplyExtras(div, text, links);
+        renderReplyExtras(div, text, links, downloadFile);
       }
     } else {
       div.textContent = text;
@@ -159,7 +176,7 @@ export function mountOrioModal(): OrioModalController {
     const clean = prompt.trim();
     if (!clean) return;
     append("user", clean);
-    const placeholder = useGemini && orio.getSessionKey()
+    const placeholder = useGemini && orio.getSessionKey() && preset !== "filter"
       ? append("orio", "Orio está analisando sua build e o mercado...")
       : null;
     if (placeholder) placeholder.classList.add("typing");
@@ -171,11 +188,11 @@ export function mountOrioModal(): OrioModalController {
       content.className = "ai-msg-body";
       content.innerHTML = formatOrioHtml(reply.text);
       placeholder.appendChild(content);
-      renderReplyExtras(placeholder, reply.text, reply.links);
+      renderReplyExtras(placeholder, reply.text, reply.links, reply.downloadFile);
       const log = byId("orio-log");
       if (log) log.scrollTop = log.scrollHeight;
     } else {
-      append("orio", reply.text, reply.links, reply.verdict);
+      append("orio", reply.text, reply.links, reply.verdict, reply.downloadFile);
     }
   };
 
@@ -183,7 +200,7 @@ export function mountOrioModal(): OrioModalController {
     if (initialized) return;
     initialized = true;
     const init = orio.localReply("audit", budget(), slot());
-    append("orio", init.text, init.links);
+    append("orio", init.text, init.links, undefined, init.downloadFile);
   };
 
   const presetLabels: Record<string, string> = {
@@ -191,9 +208,10 @@ export function mountOrioModal(): OrioModalController {
     trade: "Sugira upgrades bons e baratos no Trade",
     economy: "Mostre as cotações e estimativa de valores",
     res: "Como fechar minhas resistências?",
-    buffs: "Quais buffs grátis da campanha ainda faltam?",
+    buffs: "Quais buffs grátis ainda faltam?",
     gems: "Analise minhas gemas, reforços e combos",
-    jewels: "Sugira melhorias e combinações de joias"
+    jewels: "Sugira melhorias e combinações de joias",
+    filter: "Gerar meu Loot Filter (.filter) personalizado"
   };
 
   modal.addEventListener("click", e => {

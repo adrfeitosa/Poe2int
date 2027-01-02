@@ -3,6 +3,7 @@ import { APP_CHANGELOG, APP_VERSION } from "../data/changelog";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
 import { DEFAULT_LEAGUE } from "../data/slots";
+import { DEFAULT_FARM_EX_PER_HOUR } from "../services/economy";
 import { googleSync } from "../services/google";
 import { orio } from "../services/orio";
 import {
@@ -15,7 +16,7 @@ import {
 } from "../services/parser";
 import { store } from "../services/store";
 import { getRepoeMeta, isRepoeLoaded } from "../services/repoe";
-import type { BudgetTier, OrioPersona, SysTabId } from "../types";
+import type { BudgetTier, GoalPreset, OrioPersona, SysTabId } from "../types";
 import { backHudBtn, byId, esc, setInlineMsg, toast } from "./dom";
 
 const UPD_LOG_KEY = "exilio_upd_log";
@@ -151,6 +152,21 @@ export function renderOptions(ctx: OptionsContext): void {
               <option value="direct" ${oc.persona === "direct" ? "selected" : ""}>Direto (tático e resumido)</option>
               <option value="detailed" ${oc.persona === "detailed" ? "selected" : ""}>Detalhista (explica sinergias e escalonamento)</option>
             </select>
+          </div>
+          <div class="field">
+            <label for="orio-cfg-goal">Objetivo da build (Preset)</label>
+            <select id="orio-cfg-goal">
+              <option value="balanced" ${(oc.goalPreset || "balanced") === "balanced" ? "selected" : ""}>Balanceado (cap 75% · Caos 30%+)</option>
+              <option value="league_start" ${oc.goalPreset === "league_start" ? "selected" : ""}>League Start (econômico &amp; buffs grátis)</option>
+              <option value="zoom_mapper" ${oc.goalPreset === "zoom_mapper" ? "selected" : ""}>Zoom Mapper (Move Speed &amp; filtro rígido)</option>
+              <option value="boss_killer" ${oc.goalPreset === "boss_killer" ? "selected" : ""}>Boss Killer (single-target &amp; Caos 50%+)</option>
+              <option value="hc_tank" ${oc.goalPreset === "hc_tank" ? "selected" : ""}>HC Tank (EHP máximo &amp; Caos 60%+)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="orio-cfg-farm">Ritmo médio de farm (Exalted / hora)</label>
+            <input id="orio-cfg-farm" type="number" min="1" max="5000" step="1" value="${esc(oc.farmRateExPerHour || DEFAULT_FARM_EX_PER_HOUR)}">
+            <small class="mut">Usado para estimar tempo de farm dos upgrades (~${((oc.farmRateExPerHour || DEFAULT_FARM_EX_PER_HOUR) / Math.max(1, s.economy.divineToEx)).toFixed(2)} Div/h).</small>
           </div>
           <div class="field">
             <label for="orio-cfg-budget">Orçamento padrão no Trade</label>
@@ -433,6 +449,15 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
     }
     if (target.id === "orio-cfg-persona") {
       store.setState(s => { s.orio.persona = target.value as OrioPersona; });
+      return;
+    }
+    if (target.id === "orio-cfg-goal") {
+      store.setState(s => { s.orio.goalPreset = target.value as GoalPreset; });
+      return;
+    }
+    if (target.id === "orio-cfg-farm") {
+      const n = Math.max(1, Math.min(5000, Math.round(Number(target.value) || DEFAULT_FARM_EX_PER_HOUR)));
+      store.setState(s => { s.orio.farmRateExPerHour = n; });
       return;
     }
     if (target.id === "orio-cfg-budget") {

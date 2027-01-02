@@ -11,6 +11,21 @@ export const DEFAULT_ECONOMY_RATES: EconomyRates = {
   updatedAt: 0
 };
 
+export const DEFAULT_FARM_EX_PER_HOUR = 35;
+
+export function formatFarmTime(exAmount: number, exPerHour = DEFAULT_FARM_EX_PER_HOUR): string {
+  const rate = Number.isFinite(exPerHour) && exPerHour > 0 ? exPerHour : DEFAULT_FARM_EX_PER_HOUR;
+  const ex = Math.max(0, exAmount);
+  if (ex === 0) return "0 min";
+  const hours = ex / rate;
+  if (hours < 1) {
+    const mins = Math.max(1, Math.round(hours * 60));
+    return `~${mins} min`;
+  }
+  if (hours < 10) return `~${hours.toFixed(1)}h`;
+  return `~${Math.round(hours)}h`;
+}
+
 export const CURRENCY_META: Record<CurrencyId, { label: string; short: string; rateKey: keyof Pick<EconomyRates, "divineToEx" | "chaosToEx" | "regalToEx" | "alchemyToEx" | "vaalToEx"> | null }> = {
   exalted: { label: "Exalted Orb", short: "Ex", rateKey: null },
   divine: { label: "Divine Orb", short: "Div", rateKey: "divineToEx" },

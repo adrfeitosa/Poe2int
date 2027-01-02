@@ -19,6 +19,8 @@ export function defaultOrioConfig(): OrioConfig {
     defaultMode: "local",
     persistKey: false,
     persona: "economist",
+    goalPreset: "balanced",
+    farmRateExPerHour: 35,
     defaultBudget: "budget",
     autoAlertRes: true,
     autoSuggestGems: true,
@@ -267,7 +269,7 @@ class AppStore {
 
   // Serialização usada pelo Google Drive sync (opcional)
   serializeForCloud(): string {
-    return JSON.stringify({ app: "Exílio", version: "4.5.1", data: this.state });
+    return JSON.stringify({ app: "Exílio", version: "4.6.0", data: this.state });
   }
 
   restoreFromCloud(text: string): string {

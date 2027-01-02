@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.5.2";
-export const APP_SW_CACHE = "exilio-v4.5.2";
+export const APP_VERSION = "v4.6.0";
+export const APP_SW_CACHE = "exilio-v4.6.0";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,20 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.5.2",
+    ver: "v4.6.0",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Orio Brain — Conhecimento local (RAG leve): novo índice `knowledge.json` (58 KB gzip, MIT `repoe-fork/poe2`) com 510 únicos, 2.206 bases de equipamento/frasco/patuá e 559 keystones/ascendências com descrições oficiais PT-BR.",
+      "Simulador What-If & EHP: colar qualquer item do Trade agora calcula Δ EHP Elemental/Físico estimado, valor de referência e tempo aproximado de farm.",
+      "Tempo de farm & Presets de objetivo: configuráveis em Opções → Agente (`Ex/h`, Balanceado, League Start, Zoom Mapper, Boss Killer, HC Tank).",
+      "Gerador de Loot Filter `.filter` PoE2 1.0: novo chip 'Filtro' no Orio gera e baixa arquivo `.filter` personalizado destacando moeda, omens, únicos, joia da build e bases para seus slots fracos.",
+      "Function Calling (Tools) real no modo Gemini Helium: 6 ferramentas locais (`buscar_conhecimento`, `diagnosticar_build`, `buscar_gema_e_reforcos`, `calcular_economia`, `gerar_link_trade2`, `sugerir_joias`) + busca web."
+    ]
+  },
+  {
+    ver: "v4.5.2",
+    date: "02/01/2027",
     items: [
       "Campanha: removido qualquer rótulo 'Ato 7' (Hero, Trade e Orio agora exibem 'Pós-Campanha' / 'Endgame'); grade de Atos 1–6 separada visualmente do card Pós-Campanha.",
       "Equipamentos: corrigido redimensionamento das imagens de armas, armaduras e frascos dentro do quadrado de detalhes (#det) e dos slots do boneco.",
