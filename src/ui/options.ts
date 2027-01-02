@@ -251,9 +251,9 @@ export function renderOptions(ctx: OptionsContext): void {
 
           <div class="field">
             <label for="orio-cfg-key">${activeP === "proxy" ? "URL do Cloudflare Worker (Proxy)" : `Chave API (${esc(pMeta.short)})`}</label>
-            <input id="orio-cfg-key" type="${activeP === "proxy" ? "url" : "password"}" autocomplete="off" value="${esc(pVal)}" placeholder="${activeP === "proxy" ? "https://exilio-orio.seu-nome.workers.dev" : esc(pMeta.keyPlaceholder)}">
+            <input id="orio-cfg-key" type="${activeP === "proxy" ? "url" : "password"}" autocomplete="off" value="${esc(pVal)}" placeholder="${activeP === "proxy" ? "https://exilio-orio-proxy.adrfeitosa93.workers.dev" : esc(pMeta.keyPlaceholder)}">
             <small class="mut">${activeP === "proxy"
-              ? "Suas chaves (Gemini, Groq, OpenRouter, etc.) ficam escondidas no Worker — seguro para qualquer pessoa usar o APK! Modelo em <code>workers/orio-proxy/</code>."
+              ? "Proxy oficial do Exílio já pré-configurado via OTA. Suas chaves (Gemini, Groq, OpenRouter, etc.) ficam escondidas como Secrets na Cloudflare."
               : `${esc(pMeta.freeTierHint)} · Salva só neste aparelho (mantida nos updates OTA).`}</small>
           </div>
 

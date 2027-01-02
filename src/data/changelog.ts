@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.8.1";
-export const APP_SW_CACHE = "exilio-v4.8.1";
+export const APP_VERSION = "v4.8.2";
+export const APP_SW_CACHE = "exilio-v4.8.2";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,17 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.8.1",
+    ver: "v4.8.2",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Proxy Multi-IA do Orio publicado na Cloudflare (`exilio-orio-proxy.adrfeitosa93.workers.dev`) com observabilidade e já fixado por padrão no app via OTA.",
+      "Teste de conexão do Proxy agora mostra os provedores ativos configurados na Cloudflare e o chat Orio usa o Proxy automaticamente no fallback sem pedir chave local."
+    ]
+  },
+  {
+    ver: "v4.8.1",
+    date: "02/01/2027",
     items: [
       "Orio Multi-IA: suporte a Gemini, Groq, OpenRouter, OpenAI (GPT), DeepSeek, Claude e Proxy Exílio com fallback automático entre provedores.",
       "Opções → Agente: seletor rápido com LED por provedor, modelo personalizável, teste de conexão e chaves salvas no aparelho.",

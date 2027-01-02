@@ -677,7 +677,17 @@ export class OrioEngine {
       if (provider === "proxy") {
         if (!/^https?:\/\/.+/i.test(val)) return { ok: false, message: "URL inválida (use https://...)." };
         const res = await fetch(val, { method: "GET" });
-        if (res.ok) return { ok: true, message: "Proxy Exílio online e respondendo!" };
+        if (res.ok) {
+          const body = await res.json().catch(() => null) as { providers?: string[] } | null;
+          const provs = Array.isArray(body?.providers) ? body.providers.filter(Boolean) : null;
+          if (provs && provs.length > 0) {
+            return { ok: true, message: `Proxy Exílio online! Provedores ativos: ${provs.join(", ")}.` };
+          }
+          if (provs && provs.length === 0) {
+            return { ok: true, message: "Proxy Exílio online! Adicione ao menos 1 Secret de IA na Cloudflare (ex.: GEMINI_API_KEY ou GROQ_API_KEY)." };
+          }
+          return { ok: true, message: "Proxy Exílio online e respondendo!" };
+        }
         return { ok: false, message: `Proxy respondeu HTTP ${res.status}.` };
       }
       if (provider === "gemini") {

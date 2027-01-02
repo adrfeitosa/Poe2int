@@ -69,7 +69,9 @@ export function mountOrioModal(): OrioModalController {
     const keyInp = byId<HTMLInputElement>("orio-key");
     const focusBadge = byId("orio-focus-badge");
     const active = orio.getActiveProvider();
-    const meta = AI_PROVIDERS[active];
+    const fallbackList = store.state.orio.fallbackEnabled !== false ? orio.listConfiguredProviders() : [];
+    const effective = orio.hasProviderKey(active) ? active : (fallbackList[0] ?? active);
+    const meta = AI_PROVIDERS[effective];
     const f = orio.getFocusedSkill();
     if (focusBadge) {
       focusBadge.hidden = !f;
@@ -77,7 +79,7 @@ export function mountOrioModal(): OrioModalController {
     }
     if (modeBtn) modeBtn.textContent = useExternalAi ? "Local" : meta.short;
     if (modeLbl) modeLbl.textContent = useExternalAi ? `${meta.short} + DB local` : "Especialista local · DB PoE2";
-    if (keyWrap) keyWrap.hidden = !useExternalAi || active === "proxy" || orio.hasProviderKey(active);
+    if (keyWrap) keyWrap.hidden = !useExternalAi || effective === "proxy" || orio.hasProviderKey(effective);
     if (keyInp) keyInp.placeholder = `Chave ${meta.short} (${meta.keyPlaceholder || "API key"})`;
   };
 

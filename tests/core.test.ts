@@ -8,7 +8,7 @@ import { recommendBasesForSlot, searchKnowledge, setKnowledgeDataForTest } from 
 import { AI_PROVIDER_ORDER, AI_PROVIDERS, buildTradeUrl, comparePastedItem, estimateEhp, looksLikePastedItem, orio, parseItemModStats, recommendJewels, recommendSupportsForSkill } from "../src/services/orio";
 import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
 import { repoeCompatibleSupports, repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
-import { createEmptyChar, defaultOrioConfig, store } from "../src/services/store";
+import { createEmptyChar, DEFAULT_ORIO_PROXY_URL, defaultOrioConfig, store } from "../src/services/store";
 import { compareSemver, extractOtaManifest, extractReleaseInfo } from "../src/services/updater";
 import { formatSupportTier } from "../src/ui/gems";
 
@@ -502,10 +502,12 @@ describe("Exílio v4.8.0 (OTA Live Update & Persistent Key)", () => {
     expect(extractOtaManifest({ version: "", url: "" }, "4.8.0")).toBeNull();
   });
 
-  it("defaults Gemini API key persistence to true", () => {
+  it("defaults Gemini API key persistence and built-in Orio Proxy URL", () => {
     expect(defaultOrioConfig().persistKey).toBe(true);
     expect(defaultOrioConfig().fallbackEnabled).toBe(true);
     expect(defaultOrioConfig().provider).toBe("gemini");
+    expect(DEFAULT_ORIO_PROXY_URL).toBe("https://exilio-orio-proxy.adrfeitosa93.workers.dev");
+    expect(defaultOrioConfig().proxyUrl).toBe(DEFAULT_ORIO_PROXY_URL);
   });
 
   it("registers all multi-AI providers and validates proxy URLs safely", () => {
@@ -517,7 +519,8 @@ describe("Exílio v4.8.0 (OTA Live Update & Persistent Key)", () => {
     expect(orio.hasProviderKey("proxy")).toBe(false);
     store.state.orio.proxyUrl = "https://exilio-orio-proxy.example.workers.dev";
     expect(orio.hasProviderKey("proxy")).toBe(true);
-    store.state.orio.proxyUrl = "";
+    store.state.orio.proxyUrl = DEFAULT_ORIO_PROXY_URL;
+    expect(orio.hasProviderKey("proxy")).toBe(true);
   });
 });
 

@@ -18,9 +18,12 @@ async function callGemini(env, system, input, model) {
   const key = env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY não configurada");
   const m = !model || model === "auto" ? "gemini-2.5-flash" : model;
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": key
+    },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: input }] }]
@@ -128,9 +131,12 @@ export default {
     for (const [name, fn] of chain) {
       try {
         const text = await fn();
+        console.log(JSON.stringify({ event: "orio_proxy_ok", provider: name, chars: text.length }));
         return jsonRes({ ok: true, provider: name, text });
       } catch (err) {
-        errors.push(`${name}: ${err instanceof Error ? err.message : "erro"}`);
+        const msg = err instanceof Error ? err.message : "erro";
+        console.error(JSON.stringify({ event: "orio_proxy_provider_error", provider: name, error: msg }));
+        errors.push(`${name}: ${msg}`);
       }
     }
 

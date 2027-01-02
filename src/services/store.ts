@@ -17,7 +17,8 @@ const STORAGE_KEY = "exilio_v41";
 const LEGACY_KEYS = ["exilio_v4", "exilio_v38", "exilio_v34", "exilio_v33", "exilio"];
 
 export const DEFAULT_ORIO_PROXY_URL = (
-  (typeof import.meta !== "undefined" && (import.meta as { env?: Record<string, string> }).env?.VITE_ORIO_PROXY_URL) || ""
+  (typeof import.meta !== "undefined" && (import.meta as { env?: Record<string, string> }).env?.VITE_ORIO_PROXY_URL) ||
+  "https://exilio-orio-proxy.adrfeitosa93.workers.dev"
 ).trim();
 
 export function defaultOrioConfig(): OrioConfig {
