@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.3.1";
-export const APP_SW_CACHE = "exilio-v4.3.1";
+export const APP_VERSION = "v4.4.0";
+export const APP_SW_CACHE = "exilio-v4.4";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,19 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.3.1",
+    ver: "v4.4.0",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Aba Gemas com compactar e ampliar: botão global Ampliar/Compactar e acordeão individual por habilidade.",
+      "Exibição simultânea de DPS e Dano médio (com mais fallbacks do PoB: AverageHit, CombinedAvg, Ignite/Bleed/Poison/DoT DPS).",
+      "Visualização detalhada dos reforços equipados com ícone .webp e descrição oficial PT-BR (repoe-fork/poe2 gem-links.json, 1.514 entradas · 51 KB gzip).",
+      "Orio evoluído para gemas: informa reforços compatíveis que funcionam na skill, sugere upgrades de dano, exibe combinações mais usadas pela comunidade e tem botão dedicado em cada habilidade."
+    ]
+  },
+  {
+    ver: "v4.3.1",
+    date: "02/01/2027",
     items: [
       "Corrigidos ícones ausentes em repoe-fork/poe2: incluídos Frascos (LifeFlask/ManaFlask), Patuás (UtilityFlask), Escudos (Crest/Tower/Targe), Talismãs, Relíquias e Meta Skill Gems (+241 itens e +56 gemas).",
       "Busca inteligente para itens mágicos/raros com prefixos e sufixos (ex.: frascos, patuás e bases 'Superior') e índice reverso PT-BR.",

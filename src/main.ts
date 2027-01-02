@@ -28,7 +28,7 @@ let installEvent: BeforeInstallPromptEvent | null = null;
 const heroUi: HeroUiState = { selectedRes: null, showCfg: false };
 const gearUi: GearUiState = { set: 1, selectedIndex: null, entries: [] };
 const charUi: CharacterUiState = { tab: "attrs", selectedAct: 1 };
-const gemsUi: GemsUiState = { search: "", mode: "all" };
+const gemsUi: GemsUiState = { search: "", mode: "all", expandedIds: [], allExpanded: false };
 const tradeUi: TradeUiState = { budget: "budget", compareInput: "", compareResult: null };
 
 const orioModal = mountOrioModal();
@@ -262,6 +262,11 @@ document.addEventListener("click", async e => {
     if (openView.dataset.openTab) optCtx.tab = openView.dataset.openTab as SysTabId;
     if (openView.dataset.openCtab) charUi.tab = openView.dataset.openCtab as CharTabId;
     showView(openView.dataset.openView as ViewId);
+    return;
+  }
+  const askOrioSkill = target.closest<HTMLElement>("[data-ask-orio-skill]");
+  if (askOrioSkill?.dataset.askOrioSkill) {
+    orioModal.open(`skill:${askOrioSkill.dataset.askOrioSkill}`);
     return;
   }
   const askOrio = target.closest<HTMLElement>("[data-ask-orio]");

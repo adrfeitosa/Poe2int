@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { buildDefaultQuests, CAMPAIGN_CATALOG, computeCampaignSummary, mergeCampaignDefaults } from "../src/data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../src/data/classes";
 import { formatCompactNumber, translateGemName, translatePtText } from "../src/data/i18n";
-import { buildTradeUrl, comparePastedItem, looksLikePastedItem, parseItemModStats } from "../src/services/orio";
+import { buildTradeUrl, comparePastedItem, looksLikePastedItem, parseItemModStats, recommendSupportsForSkill } from "../src/services/orio";
 import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
-import { repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
+import { repoeCompatibleSupports, repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
 import { createEmptyChar, store } from "../src/services/store";
 
 describe("Campaign PoE2 1.0", () => {
@@ -215,6 +215,33 @@ describe("repoe-fork/poe2 integration", () => {
     expect(breakdown.notables.map(n => n.pt)).toEqual(["Surto de Tempestade"]);
     expect(breakdown.jewelSockets).toBe(1);
 
-    setRepoeDataForTest({ items: null, gems: null, tree: null });
+    setRepoeDataForTest({ items: null, gems: null, gemLinks: null, tree: null });
+  });
+
+  it("recommends compatible supports and community combos for skills in Orio", () => {
+    setRepoeDataForTest({
+      gems: {
+        spark: ["Centelha", "Art/2DItems/Gems/New/SparkSkillGem.webp", 0],
+        pierce: ["Perfuração", "Art/2DItems/Gems/New/NewSupport/Pierce.webp", 1],
+        "elemental focus": ["Foco Elemental", "Art/2DItems/Gems/New/NewSupport/ElementalFocus.webp", 1]
+      },
+      gemLinks: {
+        spark: [["spell", "projectile", "lightning"], ["Pierce", "Elemental Focus"]],
+        "elemental focus": [[], [], "Mais dano elemental, sem infligir afecções."]
+      }
+    });
+
+    const compat = repoeCompatibleSupports("Spark", ["Pierce"]);
+    expect(compat.equipped.map(x => x.name)).toEqual(["Pierce"]);
+    expect(compat.suggested.map(x => x.name)).toEqual(["Elemental Focus"]);
+    expect(compat.suggested[0].desc).toContain("Mais dano elemental");
+
+    const reply = recommendSupportsForSkill("Spark", ["Pierce"]);
+    expect(reply.tag).toBe("gems");
+    expect(reply.text).toContain("Foco Elemental");
+    expect(reply.text).toContain("Combinação mais usada pela comunidade");
+    expect(reply.text).toContain("Spark + Pierce");
+
+    setRepoeDataForTest({ items: null, gems: null, gemLinks: null, tree: null });
   });
 });

@@ -1,7 +1,7 @@
 import { formatCompactNumber, translateGemName, tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
 import { normalizeLegacyGems } from "../services/parser";
-import { repoeGemMeta } from "../services/repoe";
+import { repoeCompatibleSupports, repoeGemMeta, repoeSupportDesc } from "../services/repoe";
 import { store } from "../services/store";
 import type { SkillGroup } from "../types";
 import { byId, esc } from "./dom";
@@ -11,6 +11,8 @@ export type GemFilterMode = "all" | "active" | "support" | "dps";
 export interface GemsUiState {
   search: string;
   mode: GemFilterMode;
+  expandedIds: string[];
+  allExpanded: boolean;
 }
 
 export function renderGems(ui: GemsUiState, onChange: () => void): void {
@@ -38,6 +40,8 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
   });
 
   const totalSupports = groups.reduce((acc, g) => acc + g.supports.length, 0);
+  const expandedSet = new Set(ui.expandedIds);
+  const anyExpanded = ui.allExpanded || filtered.some(g => expandedSet.has(g.id));
   const prev = byId<HTMLInputElement>("gem-search");
   const focused = document.activeElement === prev;
   const caret = focused ? prev?.selectionStart ?? null : null;
@@ -50,13 +54,18 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
 
     ${groups.length ? `
       <input id="gem-search" class="search-bar" type="search" placeholder="${esc(tr(lang, "filterGems"))}" value="${esc(ui.search)}">
-      <div class="row" style="gap:5px;margin-bottom:10px">
-        ${([
-          ["all", tr(lang, "all")],
-          ["active", tr(lang, "activeGems")],
-          ["support", tr(lang, "supports")],
-          ["dps", tr(lang, "withDps")]
-        ] as const).map(([k, lbl]) => `<button type="button" class="btn-xs" data-gem-mode="${k}" aria-pressed="${ui.mode === k}">${esc(lbl)}</button>`).join("")}
+      <div class="gem-toolbar">
+        <div class="row" style="gap:5px">
+          ${([
+            ["all", tr(lang, "all")],
+            ["active", tr(lang, "activeGems")],
+            ["support", tr(lang, "supports")],
+            ["dps", tr(lang, "withDps")]
+          ] as const).map(([k, lbl]) => `<button type="button" class="btn-xs" data-gem-mode="${k}" aria-pressed="${ui.mode === k}">${esc(lbl)}</button>`).join("")}
+        </div>
+        <button type="button" class="btn-xs gem-expand-all" id="btn-gems-toggle-all" aria-pressed="${anyExpanded}">
+          ${anyExpanded ? "▴ Compactar" : "▾ Ampliar"}
+        </button>
       </div>
     ` : ""}
 
@@ -67,59 +76,94 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
         const showEnSub = isPt && activePt.toLowerCase() !== g.active.name.toLowerCase();
         const dpsVal = g.dps ?? g.active.dps;
         const avgVal = g.avgDmg ?? g.active.avgDmg;
-        const showSupportsOnly = ui.mode === "support";
+        const isOpen = ui.allExpanded || ui.mode === "support" || expandedSet.has(g.id);
+        const compat = isOpen ? repoeCompatibleSupports(g.active.name, g.supports.map(s => s.name)) : null;
 
         return `
-          <div class="skill-card ${!g.enabled ? "disabled" : ""}">
-            <div class="skill-head">
+          <div class="skill-card ${!g.enabled ? "disabled" : ""} ${isOpen ? "open" : "compact"}">
+            <button type="button" class="skill-head-btn" data-gem-toggle="${esc(g.id)}" aria-expanded="${isOpen}">
               <div class="gem-ico active-gem">${activeIcon ? `<img src="${esc(activeIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-gem-fb>` : uiIc("jewel")}</div>
               <div class="skill-title">
                 <strong>${esc(isPt ? activePt : g.active.name)}</strong>
-                ${showEnSub ? `<small class="mut">${esc(g.active.name)}</small>` : ""}
                 <div class="skill-meta">
                   ${g.active.level !== null ? `<span class="badge">Nv.${g.active.level}</span>` : ""}
                   ${g.active.quality ? `<span class="badge">+${g.active.quality}% Q</span>` : ""}
-                  ${g.active.spirit ? `<span class="badge gold">✨ ${g.active.spirit} Esp.</span>` : ""}
-                  ${g.slot ? `<span class="badge">${esc(g.slot)}</span>` : ""}
+                  ${g.active.spirit ? `<span class="badge gold">✨ ${g.active.spirit}</span>` : ""}
+                  <span class="badge">${g.supports.length} ref.</span>
                 </div>
               </div>
-              <div class="skill-dps">
-                ${dpsVal ? `<b>${formatCompactNumber(dpsVal)}</b><small>${esc(tr(lang, "dpsLabel"))}</small>`
-                  : avgVal ? `<b>${formatCompactNumber(avgVal)}</b><small>${esc(tr(lang, "avgDmgLabel"))}</small>`
-                  : `<small class="mut">s/ DPS</small>`}
+              <div class="skill-metrics">
+                ${dpsVal ? `<div class="sm-dps"><b>${formatCompactNumber(dpsVal)}</b><small>${esc(tr(lang, "dpsLabel"))}</small></div>` : ""}
+                ${avgVal ? `<div class="sm-dmg"><b>${formatCompactNumber(avgVal)}</b><small>${esc(tr(lang, "avgDmgLabel"))}</small></div>` : ""}
+                ${!dpsVal && !avgVal ? `<small class="mut">s/ dano</small>` : ""}
               </div>
-            </div>
+              <span class="skill-chev" aria-hidden="true">▾</span>
+            </button>
 
-            ${(g.castSpeed || g.critChance) ? `
-              <div class="skill-stats-row">
-                ${g.castSpeed ? `<span>Veloc.: <b>${g.castSpeed.toFixed(2)}/s</b></span>` : ""}
-                ${g.critChance ? `<span>Crítico: <b>${g.critChance.toFixed(1)}%</b></span>` : ""}
-                <span>Reforços: <b>${g.supports.length}</b></span>
-              </div>` : ""}
+            ${isOpen ? `
+              <div class="skill-body">
+                ${showEnSub || g.slot ? `<div class="skill-subline">${showEnSub ? esc(g.active.name) : ""}${showEnSub && g.slot ? " · " : ""}${g.slot ? esc(g.slot) : ""}</div>` : ""}
 
-            ${g.supports.length ? `
-              <div class="sup-list ${showSupportsOnly ? "expanded" : ""}">
-                <div class="sup-lbl">${esc(tr(lang, "supports"))} (${g.supports.length})</div>
-                <div class="sup-chips">
-                  ${g.supports.map(s => {
-                    const sPt = translateGemName(s.name);
-                    const sIcon = s.iconUrl || repoeGemMeta(s.name)?.icon || "";
-                    const label = isPt ? sPt : s.name;
-                    const sub = isPt && sPt.toLowerCase() !== s.name.toLowerCase() ? ` title="${esc(s.name)}"` : "";
-                    const meta = [s.level ? `N${s.level}` : "", s.quality ? `${s.quality}%` : ""].filter(Boolean).join(" ");
-                    return `<span class="sup-chip"${sub}>${sIcon ? `<img class="sup-ico" src="${esc(sIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<em>${esc(label)}</em>${meta ? ` <small>${esc(meta)}</small>` : ""}</span>`;
-                  }).join("")}
+                ${(g.castSpeed || g.critChance || avgVal || dpsVal) ? `
+                  <div class="skill-stats-row">
+                    ${dpsVal ? `<span>DPS: <b style="color:var(--ok)">${formatCompactNumber(dpsVal)}</b></span>` : ""}
+                    ${avgVal ? `<span>Dano: <b style="color:var(--gold2)">${formatCompactNumber(avgVal)}</b></span>` : ""}
+                    ${g.castSpeed ? `<span>Veloc.: <b>${g.castSpeed.toFixed(2)}/s</b></span>` : ""}
+                    ${g.critChance ? `<span>Crítico: <b>${g.critChance.toFixed(1)}%</b></span>` : ""}
+                  </div>` : ""}
+
+                ${compat?.tags.length ? `
+                  <div class="gem-tags">
+                    ${compat.tags.map(t => `<span class="gem-tag">${esc(t.replace(/_/g, " "))}</span>`).join("")}
+                  </div>` : ""}
+
+                ${g.supports.length ? `
+                  <div class="sup-list expanded">
+                    <div class="sup-lbl">${esc(tr(lang, "supports"))} equipados (${g.supports.length})</div>
+                    <div class="sup-detail-list">
+                      ${g.supports.map(s => {
+                        const sPt = translateGemName(s.name);
+                        const sIcon = s.iconUrl || repoeGemMeta(s.name)?.icon || "";
+                        const label = isPt ? sPt : s.name;
+                        const desc = repoeSupportDesc(s.name);
+                        const meta = [s.level ? `Nv.${s.level}` : "", s.quality ? `+${s.quality}%` : ""].filter(Boolean).join(" · ");
+                        return `
+                          <div class="sup-row">
+                            <span class="sup-row-ico">${sIcon ? `<img src="${esc(sIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="sup-ico">` : uiIc("jewel")}</span>
+                            <div class="sup-row-body">
+                              <div class="sup-row-top">
+                                <strong>${esc(label)}</strong>
+                                ${meta ? `<small class="badge">${esc(meta)}</small>` : ""}
+                              </div>
+                              ${isPt && sPt.toLowerCase() !== s.name.toLowerCase() ? `<small class="mut">${esc(s.name)}</small>` : ""}
+                              ${desc ? `<p class="sup-desc">${esc(desc)}</p>` : ""}
+                            </div>
+                          </div>`;
+                      }).join("")}
+                    </div>
+                  </div>` : `<p class="mut" style="font-size:.8rem;margin:8px 0 0">Nenhum reforço vinculado nesta leitura.</p>`}
+
+                ${compat?.suggested.length ? `
+                  <div class="sup-list compat-list">
+                    <div class="sup-lbl">Compatíveis p/ testar (repoe-fork/poe2)</div>
+                    <div class="sup-chips">
+                      ${compat.suggested.slice(0, 6).map(s => `
+                        <span class="sup-chip compat" title="${esc(s.desc || s.name)}">
+                          ${s.icon ? `<img class="sup-ico" src="${esc(s.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
+                          <em>${esc(isPt ? s.pt : s.name)}</em>
+                        </span>`).join("")}
+                    </div>
+                  </div>` : ""}
+
+                <div class="skill-foot">
+                  <button type="button" class="btn-xs btn-primary" data-ask-orio-skill="${esc(g.active.name)}">✦ Orio: reforços &amp; combos</button>
                 </div>
               </div>` : ""}
-
-            <div class="skill-foot">
-              <button type="button" class="btn-xs" data-ask-orio="gems">✦ Analisar no Orio</button>
-            </div>
           </div>`;
       }).join("")
       : `<p class="mut">${esc(tr(lang, "noGems"))}</p>`}
 
-    ${groups.length && !c.fullDps ? `<p class="opt-hint" style="text-align:left">Dica: ao importar o código do <b>poe.ninja</b> (PoB), o DPS/Dano médio e o nível/qualidade das gemas aparecem automaticamente quando incluídos no export.</p>` : ""}
+    ${groups.length && !c.fullDps ? `<p class="opt-hint" style="text-align:left">Dica: ao importar o código do <b>poe.ninja</b> (PoB), o DPS, Dano médio e nível/qualidade das gemas aparecem automaticamente.</p>` : ""}
   `;
 
   host.querySelectorAll<HTMLImageElement>("img[data-gem-fb]").forEach(img => {
@@ -136,6 +180,37 @@ export function renderGems(ui: GemsUiState, onChange: () => void): void {
   host.querySelectorAll<HTMLElement>("[data-gem-mode]").forEach(btn => {
     btn.onclick = () => {
       ui.mode = btn.dataset.gemMode as GemFilterMode;
+      onChange();
+    };
+  });
+
+  const toggleAllBtn = byId("btn-gems-toggle-all");
+  if (toggleAllBtn) {
+    toggleAllBtn.onclick = () => {
+      if (anyExpanded) {
+        ui.allExpanded = false;
+        ui.expandedIds = [];
+      } else {
+        ui.allExpanded = true;
+        ui.expandedIds = filtered.map(g => g.id);
+      }
+      onChange();
+    };
+  }
+
+  host.querySelectorAll<HTMLElement>("[data-gem-toggle]").forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.gemToggle;
+      if (!id) return;
+      if (ui.allExpanded) {
+        // Sai do modo "todos abertos" mantendo os demais abertos exceto o clicado
+        ui.allExpanded = false;
+        ui.expandedIds = filtered.map(g => g.id).filter(x => x !== id);
+      } else if (ui.expandedIds.includes(id)) {
+        ui.expandedIds = ui.expandedIds.filter(x => x !== id);
+      } else {
+        ui.expandedIds = [...ui.expandedIds, id];
+      }
       onChange();
     };
   });

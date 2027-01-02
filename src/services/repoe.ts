@@ -5,6 +5,7 @@ export const REPOE_ART_BASE = "https://repoe-fork.github.io/poe2/";
 
 type ItemTuple = [pt: string, icon: string];
 type GemTuple = [pt: string, icon: string, isSupport: 0 | 1];
+type GemLinkTuple = [tags: string[], recommended: string[], desc?: string];
 type TreeTuple = [en: string, pt: string, kind: "k" | "n" | "j" | "a" | "s", icon?: string, asc?: string];
 
 export interface RepoeMeta {
@@ -13,13 +14,32 @@ export interface RepoeMeta {
   version: string;
   artBase: string;
   updatedAt: string;
-  counts: { items: number; gems: number; treeNodes: number };
+  counts: { items: number; gems: number; gemLinks?: number; treeNodes: number };
 }
 
 export interface RepoeGemInfo {
   pt: string;
   icon: string;
   isSupport: boolean;
+}
+
+export interface RepoeGemLinkInfo {
+  tags: string[];
+  recommended: string[];
+  desc: string;
+}
+
+export interface CompatibleSupportItem {
+  name: string;
+  pt: string;
+  icon: string;
+  desc: string;
+}
+
+export interface CompatibleSupportsResult {
+  tags: string[];
+  equipped: CompatibleSupportItem[];
+  suggested: CompatibleSupportItem[];
 }
 
 export interface RepoeTreeNode {
@@ -41,9 +61,11 @@ export interface ResolvedTreeBreakdown {
 
 let itemsMap: Record<string, ItemTuple> | null = null;
 let gemsMap: Record<string, GemTuple> | null = null;
+let gemLinksMap: Record<string, GemLinkTuple> | null = null;
 let treeMap: Record<string, TreeTuple> | null = null;
 let ptItemsMap: Map<string, ItemTuple> = new Map();
 let ptGemsMap: Map<string, GemTuple> = new Map();
+let ptGemToEnMap: Map<string, string> = new Map();
 let metaInfo: RepoeMeta | null = null;
 let loadPromise: Promise<void> | null = null;
 
@@ -63,6 +85,13 @@ const keyOf = (s: string | undefined): string =>
     .trim()
     .toLowerCase();
 
+const stripGemSuffix = (s: string): string =>
+  s.trim()
+    .replace(/\s*\(Reforço\)$/i, "")
+    .replace(/\s+Support$/i, "")
+    .replace(/\s+(I|II|III|IV|V)$/i, "")
+    .trim();
+
 const toArtUrl = (rel: string | undefined): string => (rel ? `${REPOE_ART_BASE}${rel}` : "");
 
 function rebuildReverseMaps(): void {
@@ -76,11 +105,13 @@ function rebuildReverseMaps(): void {
     }
   }
   ptGemsMap = new Map();
+  ptGemToEnMap = new Map();
   if (gemsMap) {
-    for (const tuple of Object.values(gemsMap)) {
+    for (const [enKey, tuple] of Object.entries(gemsMap)) {
       const ptKey = keyOf(tuple[0]);
       if (ptKey && (!ptGemsMap.has(ptKey) || (!ptGemsMap.get(ptKey)![1] && tuple[1]))) {
         ptGemsMap.set(ptKey, tuple);
+        ptGemToEnMap.set(ptKey, enKey);
       }
     }
   }
@@ -131,11 +162,13 @@ export function getRepoeMeta(): RepoeMeta | null {
 export function setRepoeDataForTest(data: {
   items?: Record<string, ItemTuple> | null;
   gems?: Record<string, GemTuple> | null;
+  gemLinks?: Record<string, GemLinkTuple> | null;
   tree?: Record<string, TreeTuple> | null;
   meta?: RepoeMeta | null;
 }): void {
   if (data.items !== undefined) itemsMap = data.items;
   if (data.gems !== undefined) gemsMap = data.gems;
+  if (data.gemLinks !== undefined) gemLinksMap = data.gemLinks;
   if (data.tree !== undefined) treeMap = data.tree;
   if (data.meta !== undefined) metaInfo = data.meta;
   rebuildReverseMaps();
@@ -145,15 +178,17 @@ export function loadRepoeIndex(onLoaded?: () => void): Promise<void> {
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
     try {
-      const [metaRes, itemsRes, gemsRes, treeRes] = await Promise.all([
+      const [metaRes, itemsRes, gemsRes, linksRes, treeRes] = await Promise.all([
         fetch("./data/repoe/meta.json"),
         fetch("./data/repoe/items.json"),
         fetch("./data/repoe/gems.json"),
+        fetch("./data/repoe/gem-links.json"),
         fetch("./data/repoe/tree.json")
       ]);
       if (metaRes.ok) metaInfo = (await metaRes.json()) as RepoeMeta;
       if (itemsRes.ok) itemsMap = (await itemsRes.json()) as Record<string, ItemTuple>;
       if (gemsRes.ok) gemsMap = (await gemsRes.json()) as Record<string, GemTuple>;
+      if (linksRes.ok) gemLinksMap = (await linksRes.json()) as Record<string, GemLinkTuple>;
       if (treeRes.ok) treeMap = (await treeRes.json()) as Record<string, TreeTuple>;
       rebuildReverseMaps();
       onLoaded?.();
@@ -191,6 +226,7 @@ export function repoeGemMeta(name: string): RepoeGemInfo | null {
   const clean = name.trim();
   const candidates = [
     keyOf(clean),
+    keyOf(stripGemSuffix(clean)),
     keyOf(clean.replace(/\s+Support$/i, "")),
     keyOf(clean.replace(/\s+(I|II|III|IV|V)$/i, "")),
     keyOf(clean.replace(/\s*\(Reforço\)$/i, ""))
@@ -200,6 +236,61 @@ export function repoeGemMeta(name: string): RepoeGemInfo | null {
     if (hit) return { pt: hit[0], icon: toArtUrl(hit[1]), isSupport: hit[2] === 1 };
   }
   return null;
+}
+
+export function repoeGemLink(name: string): RepoeGemLinkInfo | null {
+  if (!gemLinksMap || !name) return null;
+  const clean = keyOf(name);
+  const stripped = keyOf(stripGemSuffix(name));
+  const revEn = ptGemToEnMap.get(clean) ?? ptGemToEnMap.get(stripped) ?? "";
+  for (const k of [clean, stripped, revEn]) {
+    if (!k) continue;
+    const hit = gemLinksMap[k];
+    if (hit) {
+      return {
+        tags: Array.isArray(hit[0]) ? hit[0] : [],
+        recommended: Array.isArray(hit[1]) ? hit[1] : [],
+        desc: hit[2] ?? ""
+      };
+    }
+  }
+  return null;
+}
+
+export function repoeSupportDesc(name: string): string {
+  return repoeGemLink(name)?.desc ?? "";
+}
+
+export function repoeCompatibleSupports(activeName: string, equippedNames: string[] = []): CompatibleSupportsResult {
+  const link = repoeGemLink(activeName);
+  const tags = link?.tags ?? [];
+  const recNames = link?.recommended ?? [];
+  const eqKeys = new Set(equippedNames.map(n => keyOf(stripGemSuffix(n))));
+
+  const toItem = (enName: string): CompatibleSupportItem => {
+    const meta = repoeGemMeta(enName);
+    return {
+      name: enName,
+      pt: meta?.pt || enName,
+      icon: meta?.icon || "",
+      desc: repoeSupportDesc(enName)
+    };
+  };
+
+  const equipped: CompatibleSupportItem[] = [];
+  const suggested: CompatibleSupportItem[] = [];
+  const seen = new Set<string>();
+
+  for (const rn of recNames) {
+    const rk = keyOf(stripGemSuffix(rn));
+    if (!rk || seen.has(rk)) continue;
+    seen.add(rk);
+    const item = toItem(rn);
+    if (eqKeys.has(rk)) equipped.push(item);
+    else suggested.push(item);
+  }
+
+  return { tags, equipped, suggested };
 }
 
 export function repoeTreeNode(id: string): RepoeTreeNode | null {

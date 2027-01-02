@@ -214,8 +214,8 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
   const ascPoints = Number.isFinite(ascPtsRaw) ? ascPtsRaw : null;
 
   const mainGroupIdx = parseInt(buildEl.getAttribute("mainSocketGroup") ?? "1", 10);
-  const fullDps = stNum("CombinedDPS") ?? stNum("TotalDPS") ?? stNum("FullDPS") ?? null;
-  const mainAvgDmg = stNum("AverageDamage") ?? null;
+  const fullDps = stNum("CombinedDPS") ?? stNum("TotalDPS") ?? stNum("FullDPS") ?? stNum("WithBleedDPS") ?? stNum("WithIgniteDPS") ?? stNum("WithPoisonDPS") ?? stNum("TotalDotDPS") ?? null;
+  const mainAvgDmg = stNum("AverageDamage") ?? stNum("AverageHit") ?? stNum("CombinedAvg") ?? stNum("AverageBurstDamage") ?? null;
   const mainSpeed = stNum("Speed") ?? null;
   const mainCrit = stNum("CritChance") ?? null;
 

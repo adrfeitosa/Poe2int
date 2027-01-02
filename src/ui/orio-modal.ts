@@ -193,7 +193,12 @@ export function mountOrioModal(): OrioModalController {
     byId("nav")!.hidden = true;
     byId("nav-fab")?.setAttribute("aria-expanded", "false");
     ensureGreeting();
-    if (preset) void send(presetLabels[preset] ?? preset, preset);
+    if (preset) {
+      const label = preset.startsWith("skill:")
+        ? `Quais reforços, DPS e combos funcionam em ${preset.slice(6)}?`
+        : (presetLabels[preset] ?? preset);
+      void send(label, preset);
+    }
   };
 
   return {

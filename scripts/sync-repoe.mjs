@@ -37,6 +37,7 @@ async function main() {
     version,
     uniquesEn, uniquesPt,
     baseEn, basePt,
+    skillGemsEn, skillGemsPt,
     treeEn, treePt
   ] = await Promise.all([
     fetch(`${BASE}/version.txt`).then(r => r.text()),
@@ -44,6 +45,8 @@ async function main() {
     fetchJson("Portuguese/uniques.json"),
     fetchJson("base_items.json"),
     fetchJson("Portuguese/base_items.json"),
+    fetchJson("skill_gems.json"),
+    fetchJson("Portuguese/skill_gems.json"),
     fetchJson("passive_skill_trees/Default.json"),
     fetchJson("Portuguese/passive_skill_trees/Default.json")
   ]);
@@ -98,6 +101,53 @@ async function main() {
     }
   }
 
+  // 2b) Vínculos de compatibilidade, tags e descrições PT-BR de gemas (para Aba Gemas & Orio)
+  // Formato: { [enLower]: [tags[], recSupportNames[], shortDescPtOrEn] }
+  const cleanWikiText = raw =>
+    String(raw || "")
+      .replace(/\[[^\]|]+\|([^\]]+)\]/g, "$1")
+      .replace(/\[([^\]]+)\]/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 175);
+
+  const idToGemName = {};
+  for (const [gid, g] of Object.entries(skillGemsEn)) {
+    if (g?.base_item?.display_name) idToGemName[gid] = g.base_item.display_name;
+  }
+
+  const IGNORE_TAGS = new Set(["grants_active_skill", "support", "repeatable", "meta", "gem"]);
+  const gemLinks = {};
+  for (const [gid, g] of Object.entries(skillGemsEn)) {
+    const rawName = g?.base_item?.display_name;
+    if (!rawName || g?.base_item?.release_state === "unreleased") continue;
+    const baseName = rawName.replace(/\s+(I|II|III|IV|V)$/i, "").trim();
+    const k = keyOf(rawName);
+    const bk = keyOf(baseName);
+    const tags = Array.isArray(g.tags) ? g.tags.filter(t => !IGNORE_TAGS.has(t)).slice(0, 6) : [];
+    const recIds = Array.isArray(g.recommended_supports) ? g.recommended_supports : [];
+    const recNames = [];
+    const seenRec = new Set();
+    for (const rid of recIds) {
+      const rn = idToGemName[rid];
+      if (!rn) continue;
+      const cleanRn = rn.replace(/\s+(I|II|III|IV|V)$/i, "").trim();
+      const rk = keyOf(cleanRn);
+      if (rk && !seenRec.has(rk)) {
+        seenRec.add(rk);
+        recNames.push(cleanRn);
+      }
+      if (recNames.length >= 12) break;
+    }
+    const ptText = skillGemsPt[gid]?.support_text || g.support_text || "";
+    const desc = cleanWikiText(ptText);
+    if (!tags.length && !recNames.length && !desc) continue;
+    const entry = [tags, recNames];
+    if (desc) entry.push(desc);
+    if (!gemLinks[k]) gemLinks[k] = entry;
+    if (bk !== k && !gemLinks[bk]) gemLinks[bk] = entry;
+  }
+
   // 3) Árvore de Passivas & Ascendências
   // Formato: { [hash]: [enName, ptName, kind("k"|"n"|"j"|"a"|"s"), iconWebp?, asc?] }
   const tree = {};
@@ -128,6 +178,7 @@ async function main() {
     counts: {
       items: Object.keys(items).length,
       gems: Object.keys(gems).length,
+      gemLinks: Object.keys(gemLinks).length,
       treeNodes: Object.keys(tree).length
     }
   };
@@ -136,6 +187,7 @@ async function main() {
     writeFile(resolve(OUT, "meta.json"), JSON.stringify(meta)),
     writeFile(resolve(OUT, "items.json"), JSON.stringify(items)),
     writeFile(resolve(OUT, "gems.json"), JSON.stringify(gems)),
+    writeFile(resolve(OUT, "gem-links.json"), JSON.stringify(gemLinks)),
     writeFile(resolve(OUT, "tree.json"), JSON.stringify(tree))
   ]);
 
