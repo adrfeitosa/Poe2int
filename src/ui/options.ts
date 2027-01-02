@@ -137,8 +137,25 @@ export function renderOptions(ctx: OptionsContext): void {
         </div>
       </details>
 
+      <div class="opt-group-title">Créditos</div>
+      <div class="opt-group">
+        <div class="credits-card">
+          <div class="credits-icon" aria-hidden="true">✦</div>
+          <div class="credits-body">
+            <strong>Idealizado &amp; desenvolvido por</strong>
+            <div class="credits-authors">
+              <span class="badge gold">DriiFeitosa (adrfeitosa)</span>
+              <span class="credits-plus">+</span>
+              <span class="badge ok">Antigravity (IA)</span>
+            </div>
+            <small>Arquitetura, curadoria PoE2, engenharia e agente Orio em parceria.</small>
+          </div>
+        </div>
+      </div>
+
       <footer class="sys-footer">
-        <b>Exílio ${APP_VERSION}</b> · Fontes: poe.ninja, API oficial GGG &amp; repoe-fork/poe2 (MIT) · IA: Orio
+        <b>Exílio ${APP_VERSION}</b> · Feito por <b>DriiFeitosa</b> &amp; <b>Antigravity (IA)</b><br>
+        Fontes: poe.ninja, API oficial GGG &amp; repoe-fork/poe2 (MIT) · IA: Orio
       </footer>
     </div>
 

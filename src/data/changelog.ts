@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.6.1";
-export const APP_SW_CACHE = "exilio-v4.6.1";
+export const APP_VERSION = "v4.6.2";
+export const APP_SW_CACHE = "exilio-v4.6.2";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,18 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.6.1",
+    ver: "v4.6.2",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Ícone & splash personalizados do Exílio gerados em todas as densidades Android (mdpi a xxxhdpi) com fundo escuro #0E1018.",
+      "Corrigido build automático do APK no GitHub Actions (`.github/workflows/build-apk.yml`): usa Android SDK 36 pré-instalado no runner em vez do pacote legado `tools`.",
+      "Créditos adicionados para DriiFeitosa (adrfeitosa) & Antigravity (IA) em Opções e no README."
+    ]
+  },
+  {
+    ver: "v4.6.1",
+    date: "02/01/2027",
     items: [
       "Fase 2 — APK Android (Capacitor): projeto nativo `android/` configurado com `CapacitorHttp` (chamadas diretas para API oficial GGG e `poe.ninja` sem bloqueio de CORS) e deep link `exilio://` para OAuth2 GGG.",
       "Atualizador integrado via GitHub Releases: Opções → Verificar agora consulta a última Release (`exilio-*.apk`) com versão, notas e botão direto para baixar o APK.",
