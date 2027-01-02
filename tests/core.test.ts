@@ -9,6 +9,7 @@ import { buildTradeUrl, comparePastedItem, estimateEhp, looksLikePastedItem, ori
 import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
 import { repoeCompatibleSupports, repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
 import { createEmptyChar, store } from "../src/services/store";
+import { compareSemver, extractReleaseInfo } from "../src/services/updater";
 
 describe("Campaign PoE2 1.0", () => {
   it("contains all 31 permanent rewards", () => {
@@ -408,5 +409,29 @@ describe("Orio Brain v4.6 (RAG, Filter Gen, EHP What-If & Farm Time)", () => {
     expect(reply.tag).toBe("filter");
 
     setKnowledgeDataForTest(null);
+  });
+});
+
+describe("Capacitor APK updater (GitHub Releases)", () => {
+  it("compares semantic versions and extracts .apk release asset metadata", () => {
+    expect(compareSemver("v4.6.2", "v4.6.1")).toBeGreaterThan(0);
+    expect(compareSemver("4.6.1", "v4.6.1")).toBe(0);
+    expect(compareSemver("4.5.9", "4.6.0")).toBeLessThan(0);
+
+    const info = extractReleaseInfo({
+      tag_name: "v4.7.0",
+      name: "Exílio v4.7.0",
+      body: "Novidades do APK",
+      html_url: "https://github.com/adrfeitosa/Poe2int/releases/tag/v4.7.0",
+      assets: [
+        { name: "SHA256SUMS.txt", browser_download_url: "https://example.com/SHA256SUMS.txt", size: 100 },
+        { name: "exilio-v4.7.0.apk", browser_download_url: "https://example.com/exilio-v4.7.0.apk", size: 5_242_880 }
+      ]
+    }, "v4.6.1");
+
+    expect(info.hasUpdate).toBe(true);
+    expect(info.apkName).toBe("exilio-v4.7.0.apk");
+    expect(info.apkUrl).toBe("https://example.com/exilio-v4.7.0.apk");
+    expect(info.apkSize).toBe(5_242_880);
   });
 });

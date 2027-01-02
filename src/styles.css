@@ -789,4 +789,11 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
 .ai-dl-btn:hover{background:#1a3d31;border-color:var(--ok)}
 .ai-msg-body code{padding:1px 5px;border-radius:5px;background:#0a0f1a;border:1px solid #ffffff1c;font-size:.78em;color:var(--gold2)}
 
+.apk-upd-banner{
+  margin-top:8px;padding:10px 12px;border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border:1px solid #3ddc8466;background:radial-gradient(200px 60px at 0% 50%,#3ddc841c,transparent 75%),#0b1412
+}
+.apk-upd-banner strong{display:block;color:var(--ok);font-size:.88rem}
+.apk-upd-banner small{display:block;color:var(--mut);font-size:.74rem}
+
 .sys-footer{margin-top:16px;padding:10px 4px 4px;text-align:center;font-size:.78rem;color:var(--mut);border-top:1px solid #ffffff0d}

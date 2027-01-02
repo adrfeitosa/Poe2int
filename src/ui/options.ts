@@ -16,6 +16,7 @@ import {
 } from "../services/parser";
 import { store } from "../services/store";
 import { getRepoeMeta, isRepoeLoaded } from "../services/repoe";
+import { checkLatestApkRelease, formatBytesMb, isNativeApk, RELEASES_PAGE_URL, type ApkReleaseInfo } from "../services/updater";
 import type { BudgetTier, GoalPreset, OrioPersona, SysTabId } from "../types";
 import { backHudBtn, byId, esc, setInlineMsg, toast } from "./dom";
 
@@ -55,6 +56,8 @@ export function renderOptions(ctx: OptionsContext): void {
   const canDrive = Boolean(googleSync.token);
   const logs = getUpdateLogs();
   const lastLog = logs[0] ? ` · ${logs[0].slice(1, 17)}` : "";
+  const nativeApk = isNativeApk();
+  const runtimeLabel = nativeApk ? "APK Android (HTTP nativo · sem CORS)" : "PWA Web";
 
   host.innerHTML = `
     <div class="subpage-head">
@@ -96,17 +99,22 @@ export function renderOptions(ctx: OptionsContext): void {
       <div class="opt-group-title">App &amp; Atualização</div>
       <div class="opt-group">
         <div class="opt-item">
-          <div><strong>Atualizações do app</strong><small id="upd-status">Cache ativo · ${APP_VERSION}${esc(lastLog)}</small></div>
+          <div><strong>Atualizações do app</strong><small id="upd-status">${esc(runtimeLabel)} · ${APP_VERSION}${esc(lastLog)}</small></div>
           <div class="row" style="gap:6px;flex:none">
             <button type="button" id="btn-check-upd" class="btn-sm">Verificar</button>
             <button type="button" id="btn-force-upd" class="btn-sm" title="Limpar cache e recarregar">Recarregar</button>
           </div>
         </div>
+        <div class="opt-item" id="apk-release-row">
+          <div><strong>APK Android (GitHub Releases)</strong><small>Atualização direta sem Play Store</small></div>
+          <a class="btn-sm btn-link" href="${esc(RELEASES_PAGE_URL)}" target="_blank" rel="noopener">Releases</a>
+        </div>
         <div class="opt-item">
           <div><strong>Instalar como App (PWA)</strong><small>Android: ⋮ → Tela inicial · iOS: Compartilhar</small></div>
-          <button type="button" id="btn-install" class="btn-sm" ${ctx.deferredInstall ? "" : "hidden"}>Instalar</button>
+          <button type="button" id="btn-install" class="btn-sm" ${ctx.deferredInstall && !nativeApk ? "" : "hidden"}>Instalar</button>
         </div>
       </div>
+      <div id="apk-upd-box" hidden></div>
       <p id="inst-msg" class="msg" role="status"></p>
 
       <details class="opt-acc" open>
@@ -514,31 +522,47 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
       return;
     }
 
-    // Atualização SW & Log
+    // Atualização SW & GitHub Releases (APK Android)
     if (target.id === "btn-install" && ctx.deferredInstall) { await ctx.deferredInstall(); return; }
     if (target.id === "btn-check-upd") {
-      setInlineMsg("inst-msg", "Verificando nova versão...");
-      if (!("serviceWorker" in navigator)) {
-        pushUpdateLog("Service Worker indisponível.");
-        renderOptions(ctx);
-        setInlineMsg("inst-msg", "Service Worker indisponível.", "warn");
-        return;
-      }
+      setInlineMsg("inst-msg", "Verificando nova versão (SW + GitHub Releases)...");
+      let swUpdated = false;
       try {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (reg) {
-          await reg.update();
-          if (reg.waiting) {
-            pushUpdateLog("Nova versão encontrada — atualizando...");
-            reg.waiting.postMessage({ type: "SKIP_WAITING" });
-            toast("Atualizando...", "ok");
-            window.setTimeout(() => window.location.reload(), 350);
-            return;
+        if ("serviceWorker" in navigator && !isNativeApk()) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            await reg.update();
+            if (reg.waiting) {
+              swUpdated = true;
+              pushUpdateLog("Nova versão web encontrada — atualizando...");
+              reg.waiting.postMessage({ type: "SKIP_WAITING" });
+              toast("Atualizando...", "ok");
+              window.setTimeout(() => window.location.reload(), 350);
+              return;
+            }
           }
         }
-        pushUpdateLog(`Verificado: já em ${APP_VERSION}.`);
-        renderOptions(ctx);
-        setInlineMsg("inst-msg", `Você já está na versão mais recente (${APP_VERSION}).`, "ok");
+        const rel: ApkReleaseInfo | null = await checkLatestApkRelease(APP_VERSION).catch(() => null);
+        const box = byId("apk-upd-box");
+        if (rel?.hasUpdate && box) {
+          const sizeLbl = formatBytesMb(rel.apkSize);
+          box.hidden = false;
+          box.innerHTML = `
+            <div class="apk-upd-banner">
+              <div>
+                <strong>Nova versão disponível: ${esc(rel.tag)}</strong>
+                <small>${esc(rel.apkName || "APK Android")}${sizeLbl ? ` · ${esc(sizeLbl)}` : ""}</small>
+              </div>
+              <a class="btn-sm btn-primary btn-link" href="${esc(rel.apkUrl || rel.htmlUrl)}" target="_blank" rel="noopener">Baixar APK</a>
+            </div>`;
+          pushUpdateLog(`Nova release encontrada: ${rel.tag}.`);
+          setInlineMsg("inst-msg", `Nova versão ${rel.tag} disponível em GitHub Releases!`, "ok");
+        } else if (!swUpdated) {
+          if (box) box.hidden = true;
+          pushUpdateLog(`Verificado: já em ${APP_VERSION}${rel ? ` (Release: ${rel.tag})` : ""}.`);
+          renderOptions(ctx);
+          setInlineMsg("inst-msg", `Você já está na versão mais recente (${APP_VERSION}).`, "ok");
+        }
       } catch {
         pushUpdateLog("Falha ao verificar (offline).");
         renderOptions(ctx);
@@ -627,14 +651,15 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
         s.ggg.characterName = ch;
         s.ggg.proxyUrl = proxy;
       });
-      if (!proxy) {
-        setInlineMsg("ggg-msg", "Configure um proxy CORS/OAuth acima ou cole o JSON oficial da API logo abaixo.", "warn");
+      const canDirect = isNativeApk();
+      if (!proxy && !canDirect) {
+        setInlineMsg("ggg-msg", "No navegador, configure um proxy CORS/OAuth acima ou cole o JSON oficial abaixo. No APK Android a consulta é direta.", "warn");
         return;
       }
-      setInlineMsg("ggg-msg", "Consultando API oficial da GGG...");
+      setInlineMsg("ggg-msg", canDirect && !proxy ? "Consultando API oficial da GGG diretamente (HTTP nativo)..." : "Consultando API oficial da GGG...");
       try {
         const apiUrl = `https://www.pathofexile.com/api/character/${encodeURIComponent(ch)}`;
-        const res = await fetch(proxy + encodeURIComponent(apiUrl));
+        const res = await fetch(proxy ? proxy + encodeURIComponent(apiUrl) : apiUrl);
         if (!res.ok) throw new Error(`HTTP ${res.status} da API GGG.`);
         const msg = store.applySourceJson(await res.text(), "ggg");
         toast(msg, "ok");

@@ -269,7 +269,7 @@ class AppStore {
 
   // Serialização usada pelo Google Drive sync (opcional)
   serializeForCloud(): string {
-    return JSON.stringify({ app: "Exílio", version: "4.6.0", data: this.state });
+    return JSON.stringify({ app: "Exílio", version: "4.6.1", data: this.state });
   }
 
   restoreFromCloud(text: string): string {

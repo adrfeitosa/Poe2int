@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.6.0";
-export const APP_SW_CACHE = "exilio-v4.6.0";
+export const APP_VERSION = "v4.6.1";
+export const APP_SW_CACHE = "exilio-v4.6.1";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,18 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.6.0",
+    ver: "v4.6.1",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Fase 2 — APK Android (Capacitor): projeto nativo `android/` configurado com `CapacitorHttp` (chamadas diretas para API oficial GGG e `poe.ninja` sem bloqueio de CORS) e deep link `exilio://` para OAuth2 GGG.",
+      "Atualizador integrado via GitHub Releases: Opções → Verificar agora consulta a última Release (`exilio-*.apk`) com versão, notas e botão direto para baixar o APK.",
+      "Workflow automático `.github/workflows/build-apk.yml`: gera, calcula SHA-256 e publica o APK em GitHub Releases a cada tag `v*` (assinado se secrets de keystore estiverem configurados)."
+    ]
+  },
+  {
+    ver: "v4.6.0",
+    date: "02/01/2027",
     items: [
       "Orio Brain — Conhecimento local (RAG leve): novo índice `knowledge.json` (58 KB gzip, MIT `repoe-fork/poe2`) com 510 únicos, 2.206 bases de equipamento/frasco/patuá e 559 keystones/ascendências com descrições oficiais PT-BR.",
       "Simulador What-If & EHP: colar qualquer item do Trade agora calcula Δ EHP Elemental/Físico estimado, valor de referência e tempo aproximado de farm.",
