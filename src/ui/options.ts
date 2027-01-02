@@ -12,7 +12,7 @@ import {
 } from "../services/parser";
 import { store } from "../services/store";
 import type { SysTabId } from "../types";
-import { byId, esc, setInlineMsg, toast } from "./dom";
+import { backHudBtn, byId, esc, setInlineMsg, toast } from "./dom";
 
 const UPD_LOG_KEY = "exilio_upd_log";
 
@@ -52,7 +52,7 @@ export function renderOptions(ctx: OptionsContext): void {
 
   host.innerHTML = `
     <div class="subpage-head">
-      <button type="button" class="btn-back" data-go-home>${esc(tr(lang, "backHud"))}</button>
+      ${backHudBtn(tr(lang, "backHud"))}
       <h2>⚙️ ${esc(tr(lang, "options"))}</h2>
     </div>
 

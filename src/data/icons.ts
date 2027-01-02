@@ -31,7 +31,11 @@ export const ICONS: Record<string, string> = {
   dex: "M14 46 46 14M32 14H46V28M12 28 22 18",
   int: "M30 8a14 14 0 0 1 8 26v8H22v-8a14 14 0 0 1 8-26ZM23 48H37M26 54H34",
   trophy: "M16 10H44V22A14 14 0 0 1 16 22ZM16 14H8v8a8 8 0 0 0 8 8M44 14h8v8a8 8 0 0 1-8 8M30 36V48M20 52H40",
-  book: "M12 10h30a6 6 0 0 1 6 6v32H18a6 6 0 0 0-6 6ZM12 48h36"
+  book: "M12 10h30a6 6 0 0 1 6 6v32H18a6 6 0 0 0-6 6ZM12 48h36",
+  back: "M38 14 22 30 38 46M24 30H48",
+  home: "M10 29 30 12 50 29M16 25V48H26V36H34V48H44V25",
+  plug: "M22 10V22M38 10V22M16 22H44V30A14 14 0 0 1 30 44V52",
+  cloud: "M18 44H44a10 10 0 0 0 1-20 14 14 0 0 0-27-2A11 11 0 0 0 18 44Z"
 };
 
 // Artes ilustradas offline para slots do boneco (fallback quando API GGG / poe.ninja não enviar ícone)

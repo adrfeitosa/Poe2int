@@ -67,14 +67,11 @@ function renderChrome(): void {
   const menu = byId("menu-pop");
   if (menu) {
     menu.innerHTML = `
-      <button type="button" role="menuitem" data-m="char">${esc(tr(lang, "menuChar"))}</button>
-      <button type="button" role="menuitem" data-m="campaign">${esc(tr(lang, "menuCamp"))}</button>
+      <button type="button" role="menuitem" data-m="connections">${uiIc("plug")}<span>${esc(tr(lang, "menuConn"))}</span></button>
+      <button type="button" role="menuitem" data-m="account">${uiIc("cloud")}<span>${esc(tr(lang, "menuAcc"))}</span></button>
+      <button type="button" role="menuitem" data-m="options">${uiIc("gear")}<span>${esc(tr(lang, "menuOpt"))}</span></button>
       <div class="sep"></div>
-      <button type="button" role="menuitem" data-m="connections">${esc(tr(lang, "menuConn"))}</button>
-      <button type="button" role="menuitem" data-m="account">${esc(tr(lang, "menuAcc"))}</button>
-      <button type="button" role="menuitem" data-m="options">${esc(tr(lang, "menuOpt"))}</button>
-      <div class="sep"></div>
-      <button type="button" role="menuitem" data-m="exit" class="danger">${esc(tr(lang, "menuExit"))}</button>
+      <button type="button" role="menuitem" data-m="exit" class="menu-home">${uiIc("home")}<span>${esc(tr(lang, "menuExit"))}</span></button>
     `;
   }
 
@@ -166,9 +163,7 @@ byId("menu-pop")?.addEventListener("click", e => {
   const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-m]");
   if (!btn?.dataset.m) return;
   const m = btn.dataset.m;
-  if (m === "char") { charUi.tab = "attrs"; showView("char"); }
-  else if (m === "campaign") { charUi.tab = "campaign"; showView("char"); }
-  else if (m === "connections") { optCtx.tab = "connections"; showView("sys"); }
+  if (m === "connections") { optCtx.tab = "connections"; showView("sys"); }
   else if (m === "account") { optCtx.tab = "account"; showView("sys"); }
   else if (m === "options") { optCtx.tab = "options"; showView("sys"); }
   else if (m === "exit") showView("");

@@ -4,7 +4,7 @@ import { uiIc } from "../data/icons";
 import { DEFAULT_LEAGUE } from "../data/slots";
 import { clamp, store } from "../services/store";
 import type { CharTabId, QuestFilter } from "../types";
-import { byId, esc, toast } from "./dom";
+import { backHudBtn, byId, esc, toast } from "./dom";
 
 export interface CharacterUiState {
   tab: CharTabId;
@@ -27,7 +27,7 @@ export function renderCharacter(ui: CharacterUiState): void {
 
   const head = `
     <div class="subpage-head">
-      <button type="button" class="btn-back" data-go-home>${esc(tr(lang, "backHud"))}</button>
+      ${backHudBtn(tr(lang, "backHud"))}
       <h2>⚔️ ${esc(tr(lang, "char"))}</h2>
     </div>
     <div class="sub-tabs" role="tablist">

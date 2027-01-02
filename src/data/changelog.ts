@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.1.0";
-export const APP_SW_CACHE = "exilio-v4.1";
+export const APP_VERSION = "v4.1.1";
+export const APP_SW_CACHE = "exilio-v4.1.1";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,18 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.1.0",
+    ver: "v4.1.1",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Menu ⋮ simplificado: removidos Personagem e Campanha & Buffs; renomeado para Fontes.",
+      "Botão Voltar ao HUD e botão ← HUD redesenhados com ícones SVG dourados.",
+      "Aba Árvore compactada: removidos Set I/II, Pts Campanha e barra de progresso de ascendência; Ascendência, Keystones e Joias agora ficam minimizados em acordeões."
+    ]
+  },
+  {
+    ver: "v4.1.0",
+    date: "02/01/2027",
     items: [
       "Estrutura repaginada: dados puxados apenas do poe.ninja ou da API oficial da GGG.",
       "Removidos poe2db.net, DBs extras, aba Dados redundante e atalhos de personagem em Opções.",

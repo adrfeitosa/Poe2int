@@ -1,9 +1,15 @@
+import { uiIc } from "../data/icons";
+
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
 }
 
 export function esc(value: unknown): string {
   return String(value ?? "–").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+}
+
+export function backHudBtn(label: string): string {
+  return `<button type="button" class="btn-back" data-go-home aria-label="${esc(label)}">${uiIc("back")}<span>${esc(label)}</span></button>`;
 }
 
 let toastTimer: number | null = null;
