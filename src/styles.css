@@ -394,4 +394,56 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
 .lite{background:var(--bg);font-family:system-ui,sans-serif}
 .lite section,.lite .hero-card{background:none;border-width:0 0 1px;border-radius:0;box-shadow:none}
 .lite .slot.on,.lite .asc-card,.lite .act-card{background:none}
+.opt-tabs-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.buff-chip.gold-chip{border-color:#e2b65c88;color:var(--gold2);background:#e2b65c14}
+
+/* ===== GEMAS ESTILO POE.NINJA ===== */
+.skill-card{
+  border:1px solid var(--line);border-left:4px solid #6b8cff;
+  border-radius:12px;padding:10px 12px;margin-bottom:9px;background:#0c111b
+}
+.skill-card.disabled{opacity:.58}
+.skill-head{display:flex;align-items:flex-start;gap:10px}
+.gem-ico img{width:100%;height:100%;object-fit:cover;border-radius:6px}
+.skill-title{min-width:0;flex:1}
+.skill-title strong{display:block;font-size:1rem;color:var(--ink);line-height:1.15}
+.skill-title small{display:block;font-size:.76rem}
+.skill-meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.skill-dps{text-align:right;flex:none;min-width:62px}
+.skill-dps b{display:block;font-size:1.08rem;color:var(--ok);line-height:1.1}
+.skill-dps small{display:block;font-size:.7rem;color:var(--mut)}
+.skill-stats-row{display:flex;gap:12px;flex-wrap:wrap;font-size:.78rem;color:var(--mut);margin-top:7px;padding-top:6px;border-top:1px solid #ffffff0d}
+.skill-stats-row b{color:var(--ink)}
+.sup-list{margin-top:8px;padding-top:7px;border-top:1px solid #ffffff0d}
+.sup-lbl{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:5px;font-weight:700}
+.sup-chips{display:flex;flex-wrap:wrap;gap:5px}
+.sup-chip{
+  display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:999px;
+  background:#152036;border:1px solid #35507c;color:#c9e2ff;font-size:.76rem
+}
+.sup-chip em{font-style:normal;font-weight:600}
+.sup-chip small{color:var(--gold2);font-size:.68rem}
+.skill-foot{margin-top:8px;display:flex;justify-content:flex-end}
+
+/* ===== TRADE COM ORIO ===== */
+.trade-controls{margin-bottom:10px}
+.trade-controls select{width:100%}
+.trade-slots-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+@media(max-width:460px){.trade-slots-grid{grid-template-columns:1fr}}
+.trade-slot-card{border:1px solid var(--line);border-radius:11px;padding:9px 10px;background:#0b1019}
+.ts-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px}
+.trade-compare-box{margin-top:10px;padding:10px;border:1px solid #4a3f28;border-radius:12px;background:#090c13aa}
+.trade-compare-box textarea{width:100%;font-size:.86rem}
+
+/* ===== JOIAS NA ÁRVORE ===== */
+.tree-jewel-card{
+  display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);
+  border-left:4px solid var(--r,var(--gold));border-radius:11px;padding:9px 10px;margin-bottom:8px;background:#0c111b
+}
+.tj-ico{width:38px;height:38px;border-radius:8px;flex:none;display:grid;place-items:center;background:#162033;border:1px solid #345274}
+.tj-ico img{width:100%;height:100%;object-fit:contain}
+.tj-body{min-width:0;flex:1}
+.tj-body strong{display:block;font-size:.94rem}
+.tj-body ul{margin:4px 0 0;padding-left:15px;font-size:.8rem;color:#d6d0c4;display:grid;gap:1px}
+
 .sys-footer{margin-top:16px;padding:10px 4px 4px;text-align:center;font-size:.78rem;color:var(--mut);border-top:1px solid #ffffff0d}

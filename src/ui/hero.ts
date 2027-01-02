@@ -84,8 +84,7 @@ export function renderHero(ui: HeroUiState): void {
         <strong>${esc(tr(lang, "emptyHeroTitle"))}</strong>
         <p>${esc(tr(lang, "emptyHeroText"))}</p>
         <div class="row" style="justify-content:center">
-          <button type="button" class="btn-sm" data-open-view="sys" data-open-tab="connections">${esc(tr(lang, "syncPobBtn"))}</button>
-          <button type="button" class="btn-sm" data-open-view="sys" data-open-tab="data">${esc(tr(lang, "importJsonBtn"))}</button>
+          <button type="button" class="btn-sm btn-primary" data-open-view="sys" data-open-tab="connections">${esc(tr(lang, "syncSourcesBtn"))}</button>
         </div>
       </div>`;
     return;

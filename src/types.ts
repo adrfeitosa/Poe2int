@@ -2,9 +2,10 @@ export type Lang = "pt" | "en";
 export type Rarity = "UNIQUE" | "RARE" | "MAGIC" | "NORMAL";
 export type ViewId = "" | "char" | "gems" | "tree" | "buy" | "sys";
 export type CharTabId = "attrs" | "campaign";
-export type SysTabId = "options" | "connections" | "data" | "account";
+export type SysTabId = "options" | "connections" | "account";
 export type QuestFilter = "all" | "pending" | "choices";
 export type BudgetTier = "budget" | "mid" | "endgame";
+export type DataSourceId = "ninja" | "ggg";
 
 export interface ItemData {
   r: Rarity;
@@ -12,6 +13,45 @@ export interface ItemData {
   b: string;
   m: string[];
   iconUrl?: string;
+}
+
+export interface GemDetail {
+  name: string;
+  level: number | null;
+  quality: number | null;
+  enabled: boolean;
+  isSupport: boolean;
+  dps: number | null;
+  avgDmg: number | null;
+  castSpeed: number | null;
+  critChance: number | null;
+  spirit: number | null;
+  iconUrl?: string;
+}
+
+export interface SkillGroup {
+  id: string;
+  slot: string;
+  enabled: boolean;
+  active: GemDetail;
+  supports: GemDetail[];
+  dps: number | null;
+  avgDmg: number | null;
+  castSpeed: number | null;
+  critChance: number | null;
+}
+
+export interface TreeInfo {
+  totalNodes: number | null;
+  weaponSet1Pts: number | null;
+  weaponSet2Pts: number | null;
+  ascPoints: number | null;
+  keystones: string[];
+  notables: string[];
+  masteries: number | null;
+  jewelSockets: number | null;
+  url: string;
+  source: DataSourceId | "";
 }
 
 export interface PurchaseHint {
@@ -31,6 +71,8 @@ export interface AscNode {
 export interface HistoryEntry {
   nivel: number | null;
   vida: number | null;
+  dps?: number | null;
+  source?: DataSourceId | "";
   data: string;
 }
 
@@ -67,6 +109,8 @@ export interface CharacterStats {
   baseClasse?: string;
   ascPoints: number | null;
   liga: string;
+  source: DataSourceId | "";
+  fullDps: number | null;
   vida: number | null;
   mana: number | null;
   escudo: number | null;
@@ -84,6 +128,8 @@ export interface CharacterStats {
   itens: Record<string, ItemData>;
   joias: ItemData[];
   gemas: string[][];
+  skills: SkillGroup[];
+  tree: TreeInfo;
   compras: PurchaseHint[];
   data: string;
   quando: number;
@@ -93,7 +139,9 @@ export interface CharacterStats {
 
 export interface CharacterProfile {
   name: string;
+  account: string;
   ninjaUrl: string;
+  gggUrl: string;
   league: string;
   resPenalty: number;
 }
@@ -107,13 +155,13 @@ export interface ProfileRecord {
   hist: HistoryEntry[];
 }
 
-export interface ConnectionSource {
-  id: string;
-  name: string;
-  kind: string;
-  url: string;
-  enabled: boolean;
-  status: string;
+export interface GggApiConfig {
+  realm: "poe2";
+  clientId: string;
+  accountName: string;
+  characterName: string;
+  league: string;
+  proxyUrl: string;
 }
 
 export interface HeroModules {
@@ -123,39 +171,24 @@ export interface HeroModules {
   campaign: boolean;
 }
 
-export interface Poe2DbConfig {
-  autoImages: boolean;
-  proxy: string;
-  imgCache: Record<string, string>;
-}
-
 export interface GoogleUser {
   name: string;
   email: string;
   picture: string;
 }
 
-export interface SavedPoint {
-  n: string;
-  profiles: ProfileRecord[];
-}
-
 export interface AppState {
   version: number;
   profiles: ProfileRecord[];
   activeProfileId: string;
-  undo: ProfileRecord[][];
-  redo: ProfileRecord[][];
-  points: SavedPoint[];
   lite: boolean;
   lang: Lang;
   questFilter: QuestFilter;
   showNav: boolean;
   translateItems: boolean;
   heroModules: HeroModules;
-  poe2db: Poe2DbConfig;
+  ggg: GggApiConfig;
   googleUser: GoogleUser | null;
-  connections: ConnectionSource[];
   updatedAt: number;
 }
 

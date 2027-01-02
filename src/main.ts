@@ -1,17 +1,16 @@
 import "./styles.css";
 import { tr } from "./data/i18n";
 import { uiIc } from "./data/icons";
-import { fetchAllEquippedImages } from "./services/poe2db";
 import { store } from "./services/store";
 import type { CharTabId, HeroModules, SysTabId, ViewId } from "./types";
 import { bindCharacterEvents, renderCharacter, type CharacterUiState } from "./ui/character";
 import { byId, esc, openFormModal, toast } from "./ui/dom";
 import { renderGear, type GearUiState } from "./ui/gear";
-import { renderGems } from "./ui/gems";
+import { renderGems, type GemsUiState } from "./ui/gems";
 import { renderHero, type HeroUiState } from "./ui/hero";
 import { bindOptionsEvents, renderOptions, type OptionsContext } from "./ui/options";
 import { mountOrioModal } from "./ui/orio-modal";
-import { renderTrade } from "./ui/trade";
+import { renderTrade, type TradeUiState } from "./ui/trade";
 import { renderTree } from "./ui/tree";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -22,12 +21,13 @@ interface BeforeInstallPromptEvent extends Event {
 store.load();
 
 let activeView: ViewId = "";
-let gemFilter = "";
 let installEvent: BeforeInstallPromptEvent | null = null;
 
 const heroUi: HeroUiState = { selectedRes: null, showCfg: false };
-const gearUi: GearUiState = { set: 1, selectedIndex: null, entries: [], fetchingPhotos: false };
+const gearUi: GearUiState = { set: 1, selectedIndex: null, entries: [] };
 const charUi: CharacterUiState = { tab: "attrs", selectedAct: 1 };
+const gemsUi: GemsUiState = { search: "", mode: "all" };
+const tradeUi: TradeUiState = { budget: "budget", compareInput: "", compareResult: null };
 
 const orioModal = mountOrioModal();
 
@@ -38,6 +38,7 @@ const optCtx: OptionsContext = {
   onAfterImport: () => {
     gearUi.selectedIndex = null;
     heroUi.selectedRes = null;
+    tradeUi.compareResult = null;
     showView("");
   }
 };
@@ -78,9 +79,7 @@ function renderChrome(): void {
   }
 
   const navFab = byId("nav-fab");
-  if (navFab) {
-    navFab.classList.toggle("collapsed", !store.state.showNav);
-  }
+  if (navFab) navFab.classList.toggle("collapsed", !store.state.showNav);
 
   const nav = byId("nav");
   if (nav) {
@@ -97,15 +96,20 @@ function renderChrome(): void {
   }
 }
 
+function renderGemsView(): void {
+  renderGems(gemsUi, () => renderGemsView());
+}
+
+function renderTradeView(): void {
+  renderTrade(tradeUi, () => renderTradeView());
+}
+
 function renderAll(): void {
   renderChrome();
   renderHero(heroUi);
   renderGear(gearUi);
-  renderTrade();
-  renderGems(gemFilter, val => {
-    gemFilter = val;
-    renderGems(gemFilter, v => { gemFilter = v; renderAll(); });
-  });
+  renderTradeView();
+  renderGemsView();
   renderTree();
   if (activeView === "char") renderCharacter(charUi);
   if (activeView === "sys") renderOptions(optCtx);
@@ -140,7 +144,6 @@ function showView(v: ViewId): void {
   window.scrollTo(0, 0);
 }
 
-// Eventos globais delegados
 byId("flag-btn")?.addEventListener("click", () => {
   store.setState(s => { s.lang = s.lang === "pt" ? "en" : "pt"; });
 });
@@ -183,9 +186,7 @@ byId("nav-fab")?.addEventListener("click", e => {
 
 byId("nav")?.addEventListener("click", e => {
   const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-v]");
-  if (btn && btn.dataset.v !== undefined) {
-    showView(btn.dataset.v as ViewId);
-  }
+  if (btn && btn.dataset.v !== undefined) showView(btn.dataset.v as ViewId);
 });
 
 byId("orio-fab")?.addEventListener("click", () => orioModal.toggle());
@@ -224,17 +225,8 @@ byId("hero")?.addEventListener("change", e => {
   }
 });
 
-byId("gear")?.addEventListener("click", async e => {
+byId("gear")?.addEventListener("click", e => {
   const target = e.target as HTMLElement;
-  if (target.closest("#btn-fetch-gear-imgs")) {
-    gearUi.fetchingPhotos = true;
-    renderGear(gearUi);
-    const res = await fetchAllEquippedImages(true);
-    gearUi.fetchingPhotos = false;
-    renderGear(gearUi);
-    toast(res.total ? `Fotos carregadas: ${res.found}/${res.total}` : "Importe uma build primeiro.", res.found ? "ok" : "warn");
-    return;
-  }
   const setBtn = target.closest<HTMLElement>("[data-gear-set]");
   if (setBtn?.dataset.gearSet) {
     gearUi.set = Number(setBtn.dataset.gearSet) === 2 ? 2 : 1;

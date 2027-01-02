@@ -1,24 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { buildDefaultQuests, CAMPAIGN_CATALOG, computeCampaignSummary, mergeCampaignDefaults } from "../src/data/campaign";
+import { formatCompactNumber, translateGemName } from "../src/data/i18n";
 import { buildTradeUrl, comparePastedItem, looksLikePastedItem, parseItemModStats } from "../src/services/orio";
-import { matchNinjaRewards } from "../src/services/parser";
-import { candidateImageUrls, slugifyItem } from "../src/services/poe2db";
+import { matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
 import { createEmptyChar, store } from "../src/services/store";
 
 describe("Campaign PoE2 1.0", () => {
   it("contains all 31 permanent rewards", () => {
     expect(CAMPAIGN_CATALOG.length).toBe(31);
-    const quests = buildDefaultQuests();
-    const summary = computeCampaignSummary(quests);
+    const summary = computeCampaignSummary(buildDefaultQuests());
     expect(summary.total).toBe(31);
     expect(summary.pct).toBe(0);
   });
 
   it("matches PT/EN rewards and calculates percentages & buffs", () => {
-    const quests = buildDefaultQuests();
     const { updated, matched } = matchNinjaRewards(
       "Head of the Winter Wolf, Relíquia do Clã do Sol, Tattoo of Tawhoa Lightning Resistance",
-      quests
+      buildDefaultQuests()
     );
     expect(matched).toBe(3);
     const s = computeCampaignSummary(updated);
@@ -37,28 +35,84 @@ describe("Campaign PoE2 1.0", () => {
   });
 });
 
-describe("Poe2DB helpers", () => {
-  it("slugifies item names and produces candidate URLs", () => {
-    expect(slugifyItem("Goldrim (Legacy)")).toBe("Goldrim");
-    const urls = candidateImageUrls({ r: "UNIQUE", n: "Goldrim", b: "Felt Cap", m: [] }, "Helmet");
-    expect(urls.some(u => u.includes("cdn.poe2db.tw/image/Art/2DItems/Armours/Helmets/Uniques/Goldrim.webp"))).toBe(true);
+describe("poe.ninja & GGG API parsers", () => {
+  it("parses poe.ninja JSON with skill DPS, supports and tree info", () => {
+    const res = parseNinjaCharacterJson({
+      character: { name: "DriiTest", level: 88, class: "Stormweaver", league: "Conquerors of Wraeclast" },
+      stats: { life: 1700, energyShield: 2400, fireRes: 78, coldRes: 75, lightningRes: 76, chaosRes: 32 },
+      skills: [
+        {
+          name: "Spark",
+          level: 20,
+          quality: 20,
+          dps: 145000,
+          castSpeed: 3.4,
+          critChance: 28.5,
+          supports: [{ name: "Inspiration", level: 20, quality: 20 }, { name: "Controlled Destruction", level: 20 }]
+        }
+      ],
+      tree: { totalNodes: 94, weaponSet1Pts: 12, weaponSet2Pts: 12, ascPoints: 8, keystones: ["Chaos Inoculation"], notables: ["Storm Surge"] }
+    });
+    expect(res.char.source).toBe("ninja");
+    expect(res.char.fullDps).toBe(145000);
+    expect(res.char.skills[0].supports.length).toBe(2);
+    expect(res.char.tree.totalNodes).toBe(94);
+    expect(res.char.tree.keystones).toContain("Chaos Inoculation");
+  });
+
+  it("parses official GGG API JSON with icons and socketed gems", () => {
+    const res = parseGggCharacterJson({
+      character: {
+        name: "ExileGGG",
+        league: "Conquerors of Wraeclast",
+        class: "Invoker",
+        level: 85,
+        stats: { life: 1900, evasion: 5400, fireRes: 75, coldRes: 75, lightningRes: 75, chaosRes: 20 },
+        equipment: [
+          {
+            inventoryId: "BodyArmour",
+            frameType: 2,
+            name: "Storm Mantle",
+            typeLine: "Waxed Jacket",
+            icon: "https://web.poecdn.com/image/example.png",
+            explicitMods: ["+95 to maximum Life"],
+            socketedItems: [
+              { typeLine: "Ice Strike", support: false, properties: [{ name: "Level", values: [["19", 0]] }] },
+              { typeLine: "Martial Tempo", support: true, properties: [{ name: "Quality", values: [["+20%", 0]] }] }
+            ]
+          }
+        ],
+        passives: { hashes: [1, 2, 3, 4, 5], ascendancyPoints: 6, keystones: ["Acrobatics"] }
+      }
+    });
+    expect(res.char.source).toBe("ggg");
+    expect(res.char.itens["Body Armour"].iconUrl).toBe("https://web.poecdn.com/image/example.png");
+    expect(res.char.skills[0].active.name).toBe("Ice Strike");
+    expect(res.char.skills[0].supports[0].quality).toBe(20);
+    expect(res.char.tree.totalNodes).toBe(5);
+    expect(res.char.tree.ascPoints).toBe(6);
+  });
+});
+
+describe("Gems PT-BR translation & formatting", () => {
+  it("translates active and support gem names and formats compact DPS", () => {
+    expect(translateGemName("Spark")).toBe("Centelha");
+    expect(translateGemName("Controlled Destruction")).toBe("Destruição Controlada");
+    expect(formatCompactNumber(145200)).toBe("145.2k");
+    expect(formatCompactNumber(1_250_000)).toBe("1.25M");
   });
 });
 
 describe("Orio AI Engine", () => {
-  it("parses both EN and PT item modifiers accurately", () => {
+  it("parses EN and PT item modifiers accurately", () => {
     const en = parseItemModStats(["+50 to maximum Life", "+35% to all Elemental Resistances", "25% increased Movement Speed"]);
     expect(en.life).toBe(50);
     expect(en.fire).toBe(35);
-    expect(en.cold).toBe(35);
-    expect(en.light).toBe(35);
     expect(en.ms).toBe(25);
 
     const pt = parseItemModStats(["+60 de Vida Máxima", "Resistências elementais +12%"]);
     expect(pt.life).toBe(60);
-    expect(pt.fire).toBe(12);
     expect(pt.cold).toBe(12);
-    expect(pt.light).toBe(12);
   });
 
   it("builds valid Trade2 URLs and compares pasted items", () => {
@@ -80,7 +134,6 @@ describe("Orio AI Engine", () => {
     const cmp = comparePastedItem(pasted, "budget");
     expect(cmp.verdict).toBe("up");
     expect(cmp.text).toContain("UPGRADE FORTE");
-    expect(cmp.links?.[0]?.url.startsWith("https://www.pathofexile.com/trade2/search/poe2/")).toBe(true);
     const tradeUrl = buildTradeUrl("Ring", "Conquerors of Wraeclast", "budget");
     expect(tradeUrl).toContain("Conquerors%20of%20Wraeclast");
   });

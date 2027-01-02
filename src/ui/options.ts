@@ -1,12 +1,18 @@
 import { APP_CHANGELOG, APP_VERSION } from "../data/changelog";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
+import { DEFAULT_LEAGUE } from "../data/slots";
 import { googleSync } from "../services/google";
-import { analyzePoBXml, decompressPoB, matchNinjaRewards } from "../services/parser";
-import { clearPoe2dbCache, fetchAllEquippedImages, getPoe2dbStats } from "../services/poe2db";
+import {
+  analyzePoBXml,
+  decompressPoB,
+  extractLeagueFromUrl,
+  extractNameFromNinjaUrl,
+  matchNinjaRewards
+} from "../services/parser";
 import { store } from "../services/store";
 import type { SysTabId } from "../types";
-import { byId, esc, openFormModal, setInlineMsg, toast } from "./dom";
+import { byId, esc, setInlineMsg, toast } from "./dom";
 
 const UPD_LOG_KEY = "exilio_upd_log";
 
@@ -38,7 +44,7 @@ export function renderOptions(ctx: OptionsContext): void {
   const lang = store.state.lang;
   const s = store.state;
   const prof = store.active().profile;
-  const dbStats = getPoe2dbStats();
+  const ggg = s.ggg;
   const gu = s.googleUser;
   const canDrive = Boolean(googleSync.token);
   const logs = getUpdateLogs();
@@ -50,10 +56,9 @@ export function renderOptions(ctx: OptionsContext): void {
       <h2>⚙️ ${esc(tr(lang, "options"))}</h2>
     </div>
 
-    <div class="opt-tabs" role="tablist" aria-label="Categorias de opções">
+    <div class="opt-tabs opt-tabs-3" role="tablist" aria-label="Categorias de opções">
       <button type="button" role="tab" data-stab="options" aria-pressed="${ctx.tab === "options"}" aria-selected="${ctx.tab === "options"}"><span>⚙️</span><span>${esc(tr(lang, "options"))}</span></button>
-      <button type="button" role="tab" data-stab="connections" aria-pressed="${ctx.tab === "connections"}" aria-selected="${ctx.tab === "connections"}"><span>🔌</span><span>${esc(tr(lang, "connections"))}</span></button>
-      <button type="button" role="tab" data-stab="data" aria-pressed="${ctx.tab === "data"}" aria-selected="${ctx.tab === "data"}"><span>💾</span><span>${esc(tr(lang, "data"))}</span></button>
+      <button type="button" role="tab" data-stab="connections" aria-pressed="${ctx.tab === "connections"}" aria-selected="${ctx.tab === "connections"}"><span>🔌</span><span>${esc(tr(lang, "sources"))}</span></button>
       <button type="button" role="tab" data-stab="account" aria-pressed="${ctx.tab === "account"}" aria-selected="${ctx.tab === "account"}"><span>☁️</span><span>${esc(tr(lang, "account"))}</span></button>
     </div>
 
@@ -76,8 +81,8 @@ export function renderOptions(ctx: OptionsContext): void {
           <button type="button" class="sw-toggle" id="sw-nav" role="switch" aria-checked="${s.showNav}" aria-label="Botão flutuante"></button>
         </div>
         <div class="opt-item">
-          <div><strong>Traduzir itens (PT-BR)</strong><small>Converte termos básicos de PoE2</small></div>
-          <button type="button" class="sw-toggle" id="sw-pt" role="switch" aria-checked="${s.translateItems}" aria-label="Traduzir itens"></button>
+          <div><strong>Traduzir itens e gemas (PT-BR)</strong><small>Converte nomes, reforços e mods básicos</small></div>
+          <button type="button" class="sw-toggle" id="sw-pt" role="switch" aria-checked="${s.translateItems}" aria-label="Traduzir itens e gemas"></button>
         </div>
       </div>
 
@@ -117,149 +122,115 @@ export function renderOptions(ctx: OptionsContext): void {
         </div>
       </details>
 
-      <div class="opt-group-title">Atalhos do Personagem</div>
-      <div class="opt-group">
-        <button type="button" class="opt-link-row" data-open-view="char" data-open-ctab="attrs">
-          <span><strong>⚔️ ${esc(tr(lang, "char"))} &amp; ${esc(tr(lang, "attrsTab"))}</strong><small>Defesas, resistências, atributos e ascendência</small></span>
-          <span class="chev" aria-hidden="true">›</span>
-        </button>
-        <button type="button" class="opt-link-row" data-open-view="char" data-open-ctab="campaign">
-          <span><strong>🏆 ${esc(tr(lang, "campTab"))} &amp; Buffs (%)</strong><small>Atos 1–6, pós-campanha e escolhas</small></span>
-          <span class="chev" aria-hidden="true">›</span>
-        </button>
-      </div>
-
       <footer class="sys-footer">
-        <b>Exílio ${APP_VERSION}</b> · TypeScript + Vite · IA: Orio · PWA offline
+        <b>Exílio ${APP_VERSION}</b> · Fontes: poe.ninja &amp; API oficial GGG · IA: Orio
       </footer>
     </div>
 
     <div id="stab-connections" role="tabpanel" ${ctx.tab !== "connections" ? "hidden" : ""}>
-      <div class="opt-group-title">Fontes Conectadas &amp; DBs</div>
+      <div class="opt-group-title">Fontes Oficiais de Dados</div>
       <div class="hub-grid">
-        ${s.connections.map(c => `
-          <div class="hub-tile ${c.enabled ? "on" : ""}">
-            <div class="hub-top">
-              <span class="hub-ico">${uiIc(c.id === "ninja" ? "sync" : c.id === "pob" ? "wp" : c.id === "json" ? "gear" : "jewel")}</span>
-              <span class="dot ${c.enabled ? "on" : ""}"></span>
-            </div>
-            <div class="hub-name">${esc(c.name)}</div>
-            <div class="hub-sub">${esc(c.kind)} · ${c.enabled ? "Ativo" : "Off"}</div>
-          </div>`).join("")}
+        <div class="hub-tile on">
+          <div class="hub-top">
+            <span class="hub-ico">${uiIc("sync")}</span>
+            <span class="dot ${store.active().char.source === "ninja" ? "on" : ""}"></span>
+          </div>
+          <div class="hub-name">poe.ninja</div>
+          <div class="hub-sub">Build, PoB, DPS das gemas &amp; árvore</div>
+        </div>
+        <div class="hub-tile on">
+          <div class="hub-top">
+            <span class="hub-ico">${uiIc("shield")}</span>
+            <span class="dot ${store.active().char.source === "ggg" ? "on" : ""}"></span>
+          </div>
+          <div class="hub-name">API oficial GGG</div>
+          <div class="hub-sub">Equipamentos, ícones, gemas &amp; árvore</div>
+        </div>
       </div>
-      <div class="row" style="margin-bottom:8px">
-        <button type="button" id="btn-sync-all" class="btn-sm">Sincronizar ativas</button>
-        <button type="button" id="btn-add-db" class="btn-sm">+ Adicionar DB</button>
-      </div>
-      <p id="cst" class="msg" role="status"></p>
 
-      <div class="opt-group-title">poe2db.net / Imagens dos Itens</div>
+      <div class="opt-group-title">1. poe.ninja (PoB / Export)</div>
       <div class="opt-group" style="padding:12px">
-        <div class="opt-item" style="padding-top:0">
-          <div>
-            <strong>Buscar fotos automaticamente</strong>
-            <small>${dbStats.total ? `${dbStats.withImg}/${dbStats.total} itens com imagem carregada` : "Importe uma build para buscar imagens"}</small>
-          </div>
-          <button type="button" class="sw-toggle" id="sw-poe2db-img" role="switch" aria-checked="${s.poe2db.autoImages}" aria-label="Buscar fotos"></button>
+        <div class="field">
+          <label for="ninja-url-input">Link do personagem no poe.ninja</label>
+          <input id="ninja-url-input" value="${esc(prof.ninjaUrl)}" placeholder="https://poe.ninja/pt-br/poe2/profile/.../character/...">
         </div>
-        <div class="row" style="margin-top:6px">
-          <button type="button" id="btn-poe2db-fetch" class="btn-sm">🔄 Buscar imagens</button>
-          <button type="button" id="btn-poe2db-clear" class="btn-sm">Limpar cache</button>
-          <a class="btn-sm btn-link" href="${lang === "en" ? "https://poe2db.tw/us/" : "https://poe2db.tw/br/"}" target="_blank" rel="noopener">Abrir poe2db</a>
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="btn-save-ninja-url" class="btn-sm">Salvar link</button>
+          <a class="btn-sm btn-link" href="${esc(prof.ninjaUrl || "https://poe.ninja/pt-br/poe2/")}" target="_blank" rel="noopener">${esc(tr(lang, "openNinja"))}</a>
         </div>
-        <details class="opt-sub-acc">
-          <summary>⚙️ Proxy CORS opcional (avançado)</summary>
+
+        <details class="opt-sub-acc" open style="margin-top:10px">
+          <summary>📋 Colar código PoB (do poe.ninja)</summary>
           <div class="field" style="margin-top:6px">
-            <label for="poe2db-proxy">URL de proxy CORS para consulta HTML/JSON</label>
-            <input id="poe2db-proxy" value="${esc(s.poe2db.proxy)}" placeholder="https://seu-worker.workers.dev/?url=">
+            <input id="pob" autocomplete="off" placeholder="Cole o código PoB copiado do poe.ninja">
           </div>
-          <div class="row" style="margin-top:6px">
-            <button type="button" id="btn-save-proxy" class="btn-sm">Salvar proxy</button>
-          </div>
-        </details>
-        <p id="poe2db-msg" class="msg" role="status"></p>
-      </div>
-
-      <details class="opt-acc">
-        <summary>🔧 Gerenciar seletores das fontes</summary>
-        <div class="opt-acc-body" style="padding-top:8px">
-          ${s.connections.map(c => `
-            <div class="conn-row">
-              <div class="conn-meta"><strong>${esc(c.name)}</strong><small>${esc(c.kind)}${c.url ? ` · ${esc(c.url)}` : ""}</small></div>
-              <button type="button" class="sw-toggle" data-cid="${esc(c.id)}" role="switch" aria-checked="${c.enabled}" aria-label="${esc(c.name)}"></button>
-            </div>`).join("")}
-        </div>
-      </details>
-
-      <div class="opt-group-title">Importação Externa (poe.ninja / PoB)</div>
-      <details class="opt-acc" open>
-        <summary>📋 Sincronizar código PoB</summary>
-        <div class="opt-acc-body">
-          <p class="mut" style="margin:8px 0 4px;font-size:.86rem">Cole o código PoB do poe.ninja para atualizar atributos, itens, gemas e árvore.</p>
-          <p style="margin:4px 0 8px"><a href="${esc(prof.ninjaUrl || "https://poe.ninja/pt-br/poe2/")}" target="_blank" rel="noopener">${esc(tr(lang, "openNinja"))}</a></p>
-          <input id="pob" autocomplete="off" placeholder="Cole o código do PoB aqui" style="width:100%">
           <div class="row" style="margin-top:8px">
-            <button type="button" id="btn-parse-pob" class="btn-sm btn-primary">Ler código PoB</button>
+            <button type="button" id="btn-parse-pob" class="btn-sm btn-primary">Ler PoB</button>
             <button type="button" id="btn-clear-pob" class="btn-sm">Limpar</button>
           </div>
           <p id="fst" class="msg" role="status"></p>
-        </div>
-      </details>
+        </details>
 
-      <details class="opt-acc">
-        <summary>🏆 Importar recompensas do poe.ninja (PT/EN)</summary>
-        <div class="opt-acc-body">
-          <p class="mut" style="margin:8px 0 4px;font-size:.86rem">Cole o texto da seção "Recompensas de missão / Quest rewards" para marcar automaticamente.</p>
-          <textarea id="ninja-text" rows="3" style="width:100%;margin-top:4px" placeholder="Ex.: Relíquia do Clã do Sol, Head of the Winter Wolf..."></textarea>
-          <div class="row" style="margin-top:8px">
-            <button type="button" id="btn-parse-ninja" class="btn-sm btn-primary">Reconhecer bônus</button>
+        <details class="opt-sub-acc">
+          <summary>📄 Colar resposta JSON do poe.ninja</summary>
+          <div class="field" style="margin-top:6px">
+            <textarea id="ninja-json" rows="3" placeholder="Cole o JSON do personagem exportado do poe.ninja..."></textarea>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <button type="button" id="btn-parse-ninja-json" class="btn-sm btn-primary">Importar do poe.ninja</button>
+          </div>
+          <p id="njst" class="msg" role="status"></p>
+        </details>
+
+        <details class="opt-sub-acc">
+          <summary>🏆 Recompensas de missão (PT / EN)</summary>
+          <div class="field" style="margin-top:6px">
+            <textarea id="ninja-text" rows="2" placeholder="Cole o texto de recompensas de missão do poe.ninja..."></textarea>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <button type="button" id="btn-parse-ninja" class="btn-sm">Reconhecer bônus</button>
           </div>
           <p id="nst" class="msg" role="status"></p>
-        </div>
-      </details>
+        </details>
+      </div>
 
-      <p class="opt-hint">Arquivos <b>.JSON</b> ficam centralizados na aba <button type="button" class="inline-link" data-jump-tab="data">💾 ${esc(tr(lang, "data"))}</button>.</p>
-    </div>
-
-    <div id="stab-data" role="tabpanel" ${ctx.tab !== "data" ? "hidden" : ""}>
-      <div class="opt-group-title">Backup &amp; Arquivo .JSON</div>
-      <div class="opt-group">
-        <div class="opt-item">
-          <div><strong>Backup local (.JSON)</strong><small>${esc(tr(lang, "localSave"))}</small></div>
-          <div class="row" style="gap:6px">
-            <button type="button" id="btn-export" class="btn-sm">Exportar</button>
-            <button type="button" id="btn-import" class="btn-sm">Importar</button>
-            <input id="import-file" type="file" accept=".json,application/json" hidden>
+      <div class="opt-group-title">2. API Oficial da GGG (Path of Exile 2)</div>
+      <div class="opt-group" style="padding:12px">
+        <div class="stack">
+          <div class="field">
+            <label for="ggg-account">Conta GGG (ex.: Nome#1234)</label>
+            <input id="ggg-account" value="${esc(ggg.accountName)}" placeholder="Conta#1234">
           </div>
+          <div class="field">
+            <label for="ggg-char">Nome do personagem</label>
+            <input id="ggg-char" value="${esc(ggg.characterName)}" placeholder="SeuPersonagem">
+          </div>
+          <div class="field">
+            <label for="ggg-league">Liga</label>
+            <input id="ggg-league" value="${esc(ggg.league || DEFAULT_LEAGUE)}">
+          </div>
+          <div class="field">
+            <label for="ggg-proxy">Proxy CORS/OAuth (opcional para busca direta)</label>
+            <input id="ggg-proxy" value="${esc(ggg.proxyUrl)}" placeholder="https://seu-worker.workers.dev/?url=">
+            <small class="mut">Navegadores bloqueiam chamadas diretas sem CORS para <code>pathofexile.com/api</code>. Sem proxy, cole o JSON oficial da API logo abaixo.</small>
+          </div>
+          <div class="row">
+            <button type="button" id="btn-ggg-save" class="btn-sm">Salvar config GGG</button>
+            <button type="button" id="btn-ggg-fetch" class="btn-sm btn-primary">Buscar na API GGG</button>
+          </div>
+          <p id="ggg-msg" class="msg" role="status"></p>
         </div>
-      </div>
-      <div class="dropzone" id="json-drop">
-        <strong>Toque para escolher arquivo .JSON</strong><br>
-        <small class="mut">Backup do Exílio ou export de personagem</small>
-      </div>
-      <input id="quick-json-file" type="file" accept=".json,application/json" hidden>
-      <p id="bkp-msg" class="msg" role="status"></p>
 
-      <div class="opt-group-title">Histórico &amp; Pontos Salvos</div>
-      <div class="opt-group" style="padding:12px">
-        <div class="row">
-          <button type="button" id="undo" class="btn-sm" ${s.undo.length ? "" : "disabled"}>Voltar</button>
-          <button type="button" id="redo" class="btn-sm" ${s.redo.length ? "" : "disabled"}>Avançar</button>
-          <button type="button" id="save-point" class="btn-sm">Criar ponto</button>
-        </div>
-        <div style="margin-top:8px">
-          ${s.points.map((p, i) => `<div class="row" style="margin-top:6px"><span class="mut" style="flex:1;font-size:.82rem">${esc(p.n)}</span><button type="button" class="btn-xs" data-restore-point="${i}">Restaurar</button></div>`).join("")}
-        </div>
-      </div>
-
-      <div class="opt-group-title">Google Drive (Sync na nuvem)</div>
-      <div class="opt-group" style="padding:12px">
-        <p class="mut" style="margin:0 0 8px;font-size:.85rem">Sincroniza seus perfis na pasta privada do app no Drive (<code>appDataFolder</code>).</p>
-        <div class="row">
-          <button type="button" id="btn-drive-save" class="btn-sm" ${canDrive ? "" : "disabled"}>Salvar no Drive</button>
-          <button type="button" id="btn-drive-load" class="btn-sm" ${canDrive ? "" : "disabled"}>Carregar do Drive</button>
-        </div>
-        <p id="drive-msg" class="msg" role="status">${canDrive ? "Google Drive conectado e pronto!" : "Conecte sua conta Google na aba Conta para habilitar."}</p>
+        <details class="opt-sub-acc" style="margin-top:10px">
+          <summary>📄 Colar resposta JSON oficial da GGG</summary>
+          <div class="field" style="margin-top:6px">
+            <textarea id="ggg-json" rows="3" placeholder="Cole o JSON retornado por /api/character/{nome}..."></textarea>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <button type="button" id="btn-parse-ggg-json" class="btn-sm btn-primary">Ler JSON da GGG</button>
+          </div>
+          <p id="ggg-json-msg" class="msg" role="status"></p>
+        </details>
       </div>
     </div>
 
@@ -272,7 +243,7 @@ export function renderOptions(ctx: OptionsContext): void {
           </div>
           <div class="g-meta">
             <strong>${esc(gu ? gu.name : "Não conectado")}</strong>
-            <small>${esc(gu ? (gu.email || "Conta conectada") : "Conecte para sincronizar no Google Drive")}</small>
+            <small>${esc(gu ? (gu.email || "Conta conectada") : "Conecte para sincronizar seus dados no Google Drive")}</small>
           </div>
           <button type="button" id="btn-google-login" class="btn-sm btn-primary">${gu ? "Reconectar" : "Conectar"}</button>
         </div>
@@ -283,6 +254,8 @@ export function renderOptions(ctx: OptionsContext): void {
         </div>
         <div class="row" style="margin-top:8px">
           <button type="button" id="btn-google-save-id" class="btn-sm">Salvar Client ID</button>
+          <button type="button" id="btn-drive-save" class="btn-sm" ${canDrive ? "" : "disabled"}>Salvar na nuvem</button>
+          <button type="button" id="btn-drive-load" class="btn-sm" ${canDrive ? "" : "disabled"}>Carregar da nuvem</button>
         </div>
         <p id="g-msg" class="msg" role="status"></p>
       </div>
@@ -303,37 +276,17 @@ export function renderOptions(ctx: OptionsContext): void {
           </div>
         </details>
       </div>
-      <p class="opt-hint">Dados do personagem e resistências ficam em <button type="button" class="inline-link" data-open-view="char" data-open-ctab="attrs">⚔️ ${esc(tr(lang, "char"))}</button>.</p>
+
+      <div class="opt-group-title">Armazenamento Local</div>
+      <div class="opt-group">
+        <div class="opt-item">
+          <div><strong>Resetar dados locais</strong><small>Apaga perfis salvos neste aparelho</small></div>
+          <button type="button" id="btn-clear-local" class="btn-sm danger-outline">Limpar</button>
+        </div>
+      </div>
     </div>
   `;
 
-  // Drag & drop JSON
-  const dz = byId("json-drop");
-  const quickFile = byId<HTMLInputElement>("quick-json-file");
-  if (dz && quickFile) {
-    dz.onclick = () => quickFile.click();
-    dz.ondragover = e => { e.preventDefault(); dz.style.borderColor = "var(--gold)"; };
-    dz.ondragleave = () => { dz.style.borderColor = ""; };
-    dz.ondrop = e => {
-      e.preventDefault();
-      dz.style.borderColor = "";
-      const f = e.dataTransfer?.files?.[0];
-      if (f) void importFile(f, ctx);
-    };
-    quickFile.onchange = () => {
-      const f = quickFile.files?.[0];
-      if (f) void importFile(f, ctx);
-      quickFile.value = "";
-    };
-  }
-  const impFile = byId<HTMLInputElement>("import-file");
-  if (impFile) {
-    impFile.onchange = () => {
-      const f = impFile.files?.[0];
-      if (f) void importFile(f, ctx);
-      impFile.value = "";
-    };
-  }
   const pobInput = byId<HTMLInputElement>("pob");
   if (pobInput) {
     pobInput.oninput = () => {
@@ -342,37 +295,26 @@ export function renderOptions(ctx: OptionsContext): void {
   }
 }
 
-async function importFile(file: File, ctx: OptionsContext): Promise<void> {
-  try {
-    const msg = store.importJson(await file.text());
-    toast(msg, "ok");
-    if (store.state.poe2db.autoImages) void fetchAllEquippedImages(false);
-    ctx.onAfterImport();
-  } catch (err) {
-    setInlineMsg("bkp-msg", err instanceof Error ? err.message : "Arquivo JSON inválido.", "err");
-  }
-}
-
 async function readPoBCode(raw: string, ctx: OptionsContext): Promise<void> {
   if (!raw || raw.trim().length < 20) {
     setInlineMsg("fst", "Cole um código PoB válido.", "warn");
     return;
   }
-  setInlineMsg("fst", "Lendo código PoB…");
+  setInlineMsg("fst", "Lendo código PoB do poe.ninja…");
   try {
     const xml = await decompressPoB(raw);
     const rec = store.active();
-    const parsed = analyzePoBXml(xml, rec.char, rec.profile.resPenalty);
+    const parsed = analyzePoBXml(xml, rec.char, rec.profile.resPenalty, rec.profile.ninjaUrl);
     store.change(r => {
       r.char = parsed;
+      const fromUrl = extractNameFromNinjaUrl(r.profile.ninjaUrl);
       if (!r.profile.name || r.profile.name === "Novo Exilado") {
-        r.profile.name = parsed.classe ? `${parsed.classe} Nv.${parsed.nivel}` : "Exilado";
+        r.profile.name = fromUrl || (parsed.classe ? `${parsed.classe} Nv.${parsed.nivel}` : "Exilado");
       }
       r.profile.league = parsed.liga || r.profile.league;
-      r.hist = [...r.hist, { nivel: parsed.nivel, vida: parsed.vida, data: parsed.data }].slice(-20);
+      r.hist = [...r.hist, { nivel: parsed.nivel, vida: parsed.vida, dps: parsed.fullDps, source: "ninja" as const, data: parsed.data }].slice(-20);
     });
-    toast("Ficha PoB atualizada!", "ok");
-    if (store.state.poe2db.autoImages) void fetchAllEquippedImages(false);
+    toast("Personagem atualizado via poe.ninja!", "ok");
     ctx.onAfterImport();
   } catch (err) {
     setInlineMsg("fst", err instanceof Error ? err.message : "Erro ao ler código PoB.", "err");
@@ -387,8 +329,6 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
     const target = e.target as HTMLElement;
     const stab = target.closest<HTMLElement>("[data-stab]");
     if (stab?.dataset.stab) { ctx.tab = stab.dataset.stab as SysTabId; renderOptions(ctx); return; }
-    const jump = target.closest<HTMLElement>("[data-jump-tab]");
-    if (jump?.dataset.jumpTab) { ctx.tab = jump.dataset.jumpTab as SysTabId; renderOptions(ctx); return; }
     const langBtn = target.closest<HTMLElement>("[data-set-lang]");
     if (langBtn?.dataset.setLang) {
       store.setState(s => { s.lang = langBtn.dataset.setLang as "pt" | "en"; });
@@ -397,17 +337,8 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
     if (target.id === "sw-gfx") { store.setState(s => { s.lite = !s.lite; }); return; }
     if (target.id === "sw-nav") { store.setState(s => { s.showNav = !s.showNav; }); return; }
     if (target.id === "sw-pt") { store.setState(s => { s.translateItems = !s.translateItems; }); return; }
-    if (target.id === "sw-poe2db-img") { store.setState(s => { s.poe2db.autoImages = !s.poe2db.autoImages; }); return; }
 
-    const cidBtn = target.closest<HTMLElement>("[data-cid]");
-    if (cidBtn?.dataset.cid) {
-      const id = cidBtn.dataset.cid;
-      store.setState(s => {
-        s.connections = s.connections.map(c => c.id === id ? { ...c, enabled: !c.enabled } : c);
-      });
-      return;
-    }
-
+    // Atualização SW & Log
     if (target.id === "btn-install" && ctx.deferredInstall) { await ctx.deferredInstall(); return; }
     if (target.id === "btn-check-upd") {
       setInlineMsg("inst-msg", "Verificando nova versão...");
@@ -422,9 +353,9 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
         if (reg) {
           await reg.update();
           if (reg.waiting) {
-            pushUpdateLog("Nova versão encontrada — aplicando...");
+            pushUpdateLog("Nova versão encontrada — atualizando...");
             reg.waiting.postMessage({ type: "SKIP_WAITING" });
-            toast("Atualizando para a nova versão...", "ok");
+            toast("Atualizando...", "ok");
             window.setTimeout(() => window.location.reload(), 350);
             return;
           }
@@ -450,64 +381,24 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
       window.location.reload();
       return;
     }
-    if (target.id === "btn-clear-upd-log") {
-      localStorage.removeItem(UPD_LOG_KEY);
-      renderOptions(ctx);
-      return;
-    }
+    if (target.id === "btn-clear-upd-log") { localStorage.removeItem(UPD_LOG_KEY); renderOptions(ctx); return; }
 
-    if (target.id === "btn-add-db") {
-      const data = await openFormModal("Adicionar fonte / DB", [
-        { id: "name", label: "Nome da DB", placeholder: "Ex.: Maxroll, Craft of Exile", required: true },
-        { id: "url", label: "URL base (opcional)", placeholder: "https://..." }
-      ], "Adicionar");
-      if (!data?.name) return;
-      store.setState(s => {
-        s.connections.push({
-          id: `db_${Date.now()}`,
-          name: data.name,
-          kind: "DB Personalizada",
-          url: data.url,
-          enabled: true,
-          status: "Ativa"
-        });
+    // poe.ninja
+    if (target.id === "btn-save-ninja-url") {
+      const url = byId<HTMLInputElement>("ninja-url-input")?.value.trim() ?? "";
+      store.change(rec => {
+        rec.profile.ninjaUrl = url;
+        if (url) {
+          rec.profile.league = extractLeagueFromUrl(url);
+          const nm = extractNameFromNinjaUrl(url);
+          if (nm) rec.profile.name = nm;
+        }
       });
-      toast(`Fonte "${data.name}" adicionada!`, "ok");
+      toast("Link do poe.ninja salvo!", "ok");
       return;
     }
-
-    if (target.id === "btn-sync-all") {
-      const activeNames = store.state.connections.filter(c => c.enabled).map(c => c.name);
-      if (store.state.poe2db.autoImages && store.active().char.hasData) {
-        const res = await fetchAllEquippedImages(false);
-        setInlineMsg("cst", `Fontes ativas: ${activeNames.join(", ")} · Fotos: ${res.found}/${res.total}.`, "ok");
-      } else {
-        setInlineMsg("cst", activeNames.length ? `Fontes prontas: ${activeNames.join(", ")}.` : "Nenhuma fonte ativada.", activeNames.length ? "ok" : "warn");
-      }
-      return;
-    }
-
-    if (target.id === "btn-poe2db-fetch") {
-      setInlineMsg("poe2db-msg", "Buscando imagens no poe2db.tw...");
-      const res = await fetchAllEquippedImages(true);
-      setInlineMsg("poe2db-msg", res.total ? `Concluído: ${res.found}/${res.total} fotos carregadas.` : "Importe uma build primeiro.", res.found ? "ok" : "warn");
-      return;
-    }
-    if (target.id === "btn-poe2db-clear") {
-      clearPoe2dbCache();
-      toast("Cache de imagens limpo.", "ok");
-      return;
-    }
-    if (target.id === "btn-save-proxy") {
-      const val = byId<HTMLInputElement>("poe2db-proxy")?.value.trim() ?? "";
-      store.setState(s => { s.poe2db.proxy = val; });
-      toast("Proxy CORS salvo.", "ok");
-      return;
-    }
-
     if (target.id === "btn-parse-pob") {
-      const raw = byId<HTMLInputElement>("pob")?.value ?? "";
-      await readPoBCode(raw, ctx);
+      await readPoBCode(byId<HTMLInputElement>("pob")?.value ?? "", ctx);
       return;
     }
     if (target.id === "btn-clear-pob") {
@@ -516,38 +407,89 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
       setInlineMsg("fst", "");
       return;
     }
+    if (target.id === "btn-parse-ninja-json") {
+      const txt = byId<HTMLTextAreaElement>("ninja-json")?.value.trim() ?? "";
+      if (!txt) { setInlineMsg("njst", "Cole o JSON do poe.ninja primeiro.", "warn"); return; }
+      try {
+        const msg = store.applySourceJson(txt, "ninja");
+        toast(msg, "ok");
+        ctx.onAfterImport();
+      } catch (err) {
+        setInlineMsg("njst", err instanceof Error ? err.message : "JSON do poe.ninja inválido.", "err");
+      }
+      return;
+    }
     if (target.id === "btn-parse-ninja") {
       const txt = byId<HTMLTextAreaElement>("ninja-text")?.value ?? "";
       if (!txt.trim()) { setInlineMsg("nst", "Cole o texto do poe.ninja primeiro.", "warn"); return; }
       const { updated, matched } = matchNinjaRewards(txt, store.active().quests);
       store.change(rec => { rec.quests = updated; });
-      setInlineMsg("nst", matched ? `${matched} recompensa(s) reconhecida(s) e marcada(s)!` : "Nenhuma recompensa reconhecida (tente PT ou EN).", matched ? "ok" : "warn");
+      setInlineMsg("nst", matched ? `${matched} recompensa(s) reconhecida(s)!` : "Nenhuma recompensa reconhecida (tente PT ou EN).", matched ? "ok" : "warn");
       return;
     }
 
-    if (target.id === "btn-export") { store.exportJson(); toast("Backup JSON exportado!", "ok"); return; }
-    if (target.id === "btn-import") { byId<HTMLInputElement>("import-file")?.click(); return; }
-    if (target.id === "undo") { store.undo(); return; }
-    if (target.id === "redo") { store.redo(); return; }
-    if (target.id === "save-point") { store.createPoint(); toast("Ponto salvo criado!", "ok"); return; }
-    const restoreBtn = target.closest<HTMLElement>("[data-restore-point]");
-    if (restoreBtn?.dataset.restorePoint !== undefined) {
-      store.restorePoint(Number(restoreBtn.dataset.restorePoint));
-      toast("Ponto restaurado!", "ok");
+    // API oficial da GGG
+    if (target.id === "btn-ggg-save") {
+      store.setState(s => {
+        s.ggg.accountName = byId<HTMLInputElement>("ggg-account")?.value.trim() ?? "";
+        s.ggg.characterName = byId<HTMLInputElement>("ggg-char")?.value.trim() ?? "";
+        s.ggg.league = byId<HTMLInputElement>("ggg-league")?.value.trim() || DEFAULT_LEAGUE;
+        s.ggg.proxyUrl = byId<HTMLInputElement>("ggg-proxy")?.value.trim() ?? "";
+      });
+      setInlineMsg("ggg-msg", "Configuração da API GGG salva!", "ok");
+      return;
+    }
+    if (target.id === "btn-ggg-fetch") {
+      const acc = byId<HTMLInputElement>("ggg-account")?.value.trim() ?? "";
+      const ch = byId<HTMLInputElement>("ggg-char")?.value.trim() ?? "";
+      const proxy = byId<HTMLInputElement>("ggg-proxy")?.value.trim() ?? "";
+      if (!ch) { setInlineMsg("ggg-msg", "Informe o nome do personagem.", "warn"); return; }
+      store.setState(s => {
+        s.ggg.accountName = acc;
+        s.ggg.characterName = ch;
+        s.ggg.proxyUrl = proxy;
+      });
+      if (!proxy) {
+        setInlineMsg("ggg-msg", "Configure um proxy CORS/OAuth acima ou cole o JSON oficial da API logo abaixo.", "warn");
+        return;
+      }
+      setInlineMsg("ggg-msg", "Consultando API oficial da GGG...");
+      try {
+        const apiUrl = `https://www.pathofexile.com/api/character/${encodeURIComponent(ch)}`;
+        const res = await fetch(proxy + encodeURIComponent(apiUrl));
+        if (!res.ok) throw new Error(`HTTP ${res.status} da API GGG.`);
+        const msg = store.applySourceJson(await res.text(), "ggg");
+        toast(msg, "ok");
+        ctx.onAfterImport();
+      } catch (err) {
+        setInlineMsg("ggg-msg", err instanceof Error ? err.message : "Falha ao consultar API GGG.", "err");
+      }
+      return;
+    }
+    if (target.id === "btn-parse-ggg-json") {
+      const txt = byId<HTMLTextAreaElement>("ggg-json")?.value.trim() ?? "";
+      if (!txt) { setInlineMsg("ggg-json-msg", "Cole o JSON oficial da GGG primeiro.", "warn"); return; }
+      try {
+        const msg = store.applySourceJson(txt, "ggg");
+        toast(msg, "ok");
+        ctx.onAfterImport();
+      } catch (err) {
+        setInlineMsg("ggg-json-msg", err instanceof Error ? err.message : "JSON da GGG inválido.", "err");
+      }
       return;
     }
 
+    // Conta Google
     if (target.id === "btn-google-save-id") {
       const cid = byId<HTMLInputElement>("g-client-id")?.value ?? "";
       googleSync.saveClientId(cid);
-      setInlineMsg("g-msg", cid.trim() ? "Client ID salvo localmente!" : "Client ID limpo.", cid.trim() ? "ok" : "warn");
+      setInlineMsg("g-msg", cid.trim() ? "Client ID salvo!" : "Client ID limpo.", cid.trim() ? "ok" : "warn");
       return;
     }
     if (target.id === "btn-google-login") {
-      const cid = byId<HTMLInputElement>("g-client-id")?.value ?? "";
       setInlineMsg("g-msg", "Abrindo login Google...");
       try {
-        const user = await googleSync.connect(cid);
+        const user = await googleSync.connect(byId<HTMLInputElement>("g-client-id")?.value ?? "");
         toast(`Conectado como ${user.name}!`, "ok");
         renderOptions(ctx);
       } catch (err) {
@@ -562,15 +504,21 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
       return;
     }
     if (target.id === "btn-drive-save") {
-      setInlineMsg("drive-msg", "Enviando backup...");
-      try { await googleSync.saveBackup(); setInlineMsg("drive-msg", "Backup salvo no Google Drive!", "ok"); }
-      catch (err) { setInlineMsg("drive-msg", err instanceof Error ? err.message : "Erro no Drive.", "err"); }
+      setInlineMsg("g-msg", "Salvando na nuvem...");
+      try { await googleSync.saveBackup(); setInlineMsg("g-msg", "Salvo no Google Drive!", "ok"); }
+      catch (err) { setInlineMsg("g-msg", err instanceof Error ? err.message : "Erro no Drive.", "err"); }
       return;
     }
     if (target.id === "btn-drive-load") {
-      setInlineMsg("drive-msg", "Baixando backup...");
-      try { const msg = await googleSync.loadBackup(); toast(msg, "ok"); setInlineMsg("drive-msg", msg, "ok"); }
-      catch (err) { setInlineMsg("drive-msg", err instanceof Error ? err.message : "Erro no Drive.", "err"); }
+      setInlineMsg("g-msg", "Carregando da nuvem...");
+      try { const msg = await googleSync.loadBackup(); toast(msg, "ok"); setInlineMsg("g-msg", msg, "ok"); }
+      catch (err) { setInlineMsg("g-msg", err instanceof Error ? err.message : "Erro no Drive.", "err"); }
+      return;
+    }
+    if (target.id === "btn-clear-local") {
+      store.clearAllLocal();
+      toast("Dados locais limpos.", "warn");
+      ctx.onGoHome();
     }
   });
 }

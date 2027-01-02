@@ -2,7 +2,6 @@ import { translatePtText, tr } from "../data/i18n";
 import { ART_SVGS, artIc } from "../data/icons";
 import { RARITY_COLOR, SLOTS } from "../data/slots";
 import { buildTradeUrl, TRADE_CATEGORIES } from "../services/orio";
-import { itemCacheKey, poe2dbPageUrl } from "../services/poe2db";
 import { store } from "../services/store";
 import type { ItemData } from "../types";
 import { byId, esc } from "./dom";
@@ -18,14 +17,12 @@ export interface GearUiState {
   set: 1 | 2;
   selectedIndex: number | null;
   entries: GearSlotEntry[];
-  fetchingPhotos: boolean;
 }
 
-function slotImageHtml(item: ItemData | null, slotKey: string, icon: string): string {
-  if (!item) return artIc(icon);
-  const url = item.iconUrl || store.state.poe2db.imgCache[itemCacheKey(item, slotKey)];
-  if (!url || url === "__none__") return artIc(icon);
-  return `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fb-icon="${esc(icon)}">`;
+// Usa o ícone oficial vindo da API da GGG / poe.ninja; fallback para arte SVG offline
+function slotImageHtml(item: ItemData | null, icon: string): string {
+  if (!item?.iconUrl) return artIc(icon);
+  return `<img src="${esc(item.iconUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fb-icon="${esc(icon)}">`;
 }
 
 function attachImgFallbacks(container: HTMLElement): void {
@@ -53,7 +50,7 @@ export function renderGear(ui: GearUiState): void {
     const idx = ui.entries.push({ slotKey, label, item, icon }) - 1;
     const color = item ? RARITY_COLOR[item.r] : "#888";
     const nm = item ? (isPt ? translatePtText(item.n) : item.n) : "";
-    return `<button type="button" class="slot ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, slotKey, icon)}</button>`;
+    return `<button type="button" class="slot ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon)}</button>`;
   };
 
   const dollHtml = Object.entries(SLOTS).map(([k, cfg]) => {
@@ -75,13 +72,12 @@ export function renderGear(ui: GearUiState): void {
       const color = RARITY_COLOR[item.r];
       const nm = isPt ? translatePtText(item.n) : item.n;
       const base = item.b ? (isPt ? translatePtText(item.b) : item.b) : "";
-      const dbUrl = poe2dbPageUrl(item);
       const cleanSlot = selected.slotKey.replace(" Swap", "");
       const tradeSlot = TRADE_CATEGORIES[cleanSlot] ? cleanSlot : "Ring";
       const tradeUrl = buildTradeUrl(tradeSlot, rec.profile.league, "budget");
       detHtml = `
         <div class="det-head">
-          <div class="det-thumb" style="--r:${color}">${slotImageHtml(item, selected.slotKey, selected.icon)}</div>
+          <div class="det-thumb" style="--r:${color}">${slotImageHtml(item, selected.icon)}</div>
           <div class="det-title">
             <strong style="--r:${color}">${esc(nm)}</strong>
             <div class="det-base">${esc(selected.label)}${base ? ` · ${esc(base)}` : ""} · ${esc(item.r)}</div>
@@ -89,19 +85,21 @@ export function renderGear(ui: GearUiState): void {
         </div>
         <ul class="det-mods">${item.m.map(m => `<li>${esc(isPt ? translatePtText(m) : m)}</li>`).join("")}</ul>
         <div class="det-actions">
-          <a class="btn-xs btn-link" href="${esc(dbUrl)}" target="_blank" rel="noopener">${esc(tr(lang, "viewPoe2db"))}</a>
           <a class="btn-xs btn-link" href="${esc(tradeUrl)}" target="_blank" rel="noopener">${esc(tr(lang, "upgradesTrade"))}</a>
           <button type="button" class="btn-xs" data-ask-orio="trade">${esc(tr(lang, "askOrio"))}</button>
         </div>`;
     }
   }
 
+  const srcBadge = rec.char.source === "ggg"
+    ? `<span class="badge ok">API GGG</span>`
+    : rec.char.source === "ninja"
+      ? `<span class="badge gold">poe.ninja</span>`
+      : "";
+
   host.innerHTML = `
     <div class="sec-head-row">
-      <h2>${esc(tr(lang, "gear"))}</h2>
-      <button type="button" id="btn-fetch-gear-imgs" class="btn-chip" ${ui.fetchingPhotos ? "disabled" : ""}>
-        ${ui.fetchingPhotos ? "⏳ ..." : esc(tr(lang, "photosBtn"))}
-      </button>
+      <h2>${esc(tr(lang, "gear"))} ${srcBadge}</h2>
     </div>
     <div class="sw">
       <button type="button" data-gear-set="1" aria-pressed="${ui.set === 1}">I</button>

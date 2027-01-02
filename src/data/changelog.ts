@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.0.0";
-export const APP_SW_CACHE = "exilio-v4.0";
+export const APP_VERSION = "v4.1.0";
+export const APP_SW_CACHE = "exilio-v4.1";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,31 +10,23 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.0.0",
+    ver: "v4.1.0",
     date: "02/01/2027",
     current: true,
     items: [
-      "Projeto refeito do zero em TypeScript + Vite, modular, tipado e muito mais rápido no celular.",
-      "Nome oficial atualizado para Exílio, com manifest.json e icon.svg nativos (sem 404 de favicon).",
-      "Nova IA Orio criada do zero: auditoria profunda da build, pontuação de slots, buffs grátis pendentes, Trade2 inteligente por orçamento, comparador de itens PT/EN e modo Gemini Helium com busca web.",
-      "Service Worker v4.0 com estratégia network-first no HTML (fim do cache preso no celular).",
-      "Modais próprios no lugar de prompt() nativo do navegador + notificações toast.",
-      "Hero Card modular, arranjo de equipamentos PoE2 com fotos poe2db.net, Gemas, Personagem/Campanha 1–6 (31 buffs), Conta Google OAuth2/Drive e Log de atualizações.",
-      "Deploy do GitHub Pages otimizado: publica apenas dist/ via GitHub Actions + testes unitários automatizados (Vitest)."
+      "Estrutura repaginada: dados puxados apenas do poe.ninja ou da API oficial da GGG.",
+      "Removidos poe2db.net, DBs extras, aba Dados redundante e atalhos de personagem em Opções.",
+      "Opções enxuto em 3 abas: Opções, Fontes (poe.ninja + API GGG) e Conta (Google).",
+      "Aba Árvore reorganizada com nós passivos, ascendência %, pontos de conjunto de arma, keystones, notáveis e joias da árvore.",
+      "Aba Trade renovada com recursos do Orio: seletor de orçamento/liga, ranking de slots fracos, comparador inline de itens e dicas de Weighted Sum.",
+      "Aba Gemas estilo poe.ninja: tradução PT-BR, distinção de Ativas e Reforços (Suportes), nível, qualidade, Espírito e dano/DPS."
     ]
   },
   {
-    ver: "v3.18.0",
+    ver: "v4.0.0",
     date: "02/01/2027",
     items: [
-      "Hero Card dinâmico multi-perfil, aba Personagem com Atributos e Campanha 1–6 em %, poe2db.net e Conta somente Google."
-    ]
-  },
-  {
-    ver: "v3.17.0",
-    date: "01/01/2027",
-    items: [
-      "Menu de Opções organizado em 4 abas fixas no topo (Opções, Conexões, Dados e Conta) e remoção de IDs duplicados."
+      "Reescrita completa em TypeScript + Vite com IA Orio, Service Worker network-first e testes automatizados."
     ]
   }
 ];

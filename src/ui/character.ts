@@ -222,7 +222,7 @@ export function renderCharacter(ui: CharacterUiState): void {
             </div>`).join("")
           : `<p class="mut" style="margin:6px 0">Nenhum item neste filtro.</p>`}
         <p class="opt-hint" style="text-align:left;margin-top:8px">
-          Importar automaticamente do poe.ninja? <button type="button" class="inline-link" data-open-view="sys" data-open-tab="connections">🔌 Conexões</button>
+          Importar automaticamente do poe.ninja? <button type="button" class="inline-link" data-open-view="sys" data-open-tab="connections">🔌 ${esc(tr(lang, "sources"))}</button>
         </p>
       </div>
     </section>

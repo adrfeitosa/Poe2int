@@ -1,13 +1,15 @@
 # Exílio — Path of Exile 2 Companion (PWA)
 
-Aplicativo web instalável (PWA) construído em **TypeScript + Vite** para acompanhar personagens de **Path of Exile 2**, com:
+Aplicativo web instalável (PWA) em **TypeScript + Vite** focado em **Path of Exile 2**, puxando dados exclusivamente de **`poe.ninja`** e **`API oficial da GGG`**:
 
-- **HUD modular & interativo** com defesas, atributos rápidos, anéis de resistência clicáveis e progresso da campanha.
-- **Equipamentos PoE2** com arranjo fiel do boneco, troca de conjunto I/II, joias e busca automática de fotos via **`poe2db.net`**.
-- **Personagem**: sub-abas **Atributos** (penalidade ajustável, múltiplos perfis, ascendência) e **Campanha PoE2 1.0** (31 buffs permanentes, `%` por Ato e escolhas).
-- **Gemas** com filtro em tempo real.
-- **Orio (IA)**: auditoria de build, pontuação de slots fracos, buffs grátis pendentes, links de **Trade2** por orçamento, comparador de item colado (PT/EN) e modo **Gemini Helium** com busca na web.
-- **Opções organizadas**: `Opções` (com **Log de atualizações** e botão de recarregar cache), `Conexões` (`poe2db`, `poe.ninja`, PoB), `Dados` (JSON, histórico, Google Drive) e `Conta` (Google OAuth2).
+- **HUD modular & interativo:** defesas, atributos rápidos, anéis de resistência clicáveis e progresso da campanha.
+- **Equipamentos PoE2:** arranjo fiel do boneco, troca de conjunto I/II, ícones oficiais da GGG/`poe.ninja` com fallback SVG.
+- **Personagem:** sub-abas **Atributos** (penalidade ajustável, múltiplos perfis) e **Campanha PoE2 1.0** (31 buffs, `%` por Ato e escolhas).
+- **Árvore:** nós passivos, ascendência `%`, pontos de conjunto de arma I/II, keystones, notáveis e joias soquetadas.
+- **Gemas (estilo `poe.ninja`):** tradução PT-BR, distinção de **Ativas** e **Reforços (Suportes)**, nível, qualidade, Espírito e dano/DPS.
+- **Trade com Orio:** orçamento/liga, ranking de slots fracos, buffs grátis pendentes, buscas rápidas no Trade2 e **comparador inline de itens**.
+- **Orio (IA):** auditoria completa, sugestões econômicas e modo **Gemini Helium** com busca na web.
+- **Opções enxutas (3 abas):** `Opções` (com **Log de atualizações** e botão `Recarregar`), `Fontes` (`poe.ninja` + `API oficial da GGG`) e `Conta` (`Google OAuth2`).
 
 ## Desenvolvimento
 
@@ -17,7 +19,3 @@ npm run dev       # servidor local
 npm test          # testes unitários (Vitest)
 npm run build     # typecheck + bundle em dist/
 ```
-
-## Deploy
-
-Todo push na branch `main` executa `.github/workflows/deploy-pages.yml` (`npm ci`, `npm run typecheck`, `npm test`, `npm run build`) e publica apenas a pasta `dist/` no GitHub Pages.

@@ -1,5 +1,15 @@
 import { DEFAULT_LEAGUE } from "../data/slots";
-import type { CharacterStats, ItemData, PurchaseHint, QuestRewardState, Rarity } from "../types";
+import type {
+  AscNode,
+  CharacterStats,
+  GemDetail,
+  ItemData,
+  PurchaseHint,
+  QuestRewardState,
+  Rarity,
+  SkillGroup,
+  TreeInfo
+} from "../types";
 
 export function decodeHtml(s: string): string {
   return String(s || "")
@@ -20,6 +30,57 @@ export function extractLeagueFromUrl(url: string): string {
   return DEFAULT_LEAGUE;
 }
 
+export function extractNameFromNinjaUrl(url: string): string {
+  const m = url.match(/\/character\/([^/?#]+)/i);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+export function emptyTree(): TreeInfo {
+  return {
+    totalNodes: null,
+    weaponSet1Pts: null,
+    weaponSet2Pts: null,
+    ascPoints: null,
+    keystones: [],
+    notables: [],
+    masteries: null,
+    jewelSockets: null,
+    url: "",
+    source: ""
+  };
+}
+
+export function emptySkillGem(name: string, isSupport = false): GemDetail {
+  return {
+    name,
+    level: null,
+    quality: null,
+    enabled: true,
+    isSupport,
+    dps: null,
+    avgDmg: null,
+    castSpeed: null,
+    critChance: null,
+    spirit: null
+  };
+}
+
+export function normalizeLegacyGems(gemas: string[][]): SkillGroup[] {
+  return gemas
+    .filter(g => Array.isArray(g) && g.length > 0 && Boolean(g[0]))
+    .map((g, i) => ({
+      id: `sk_${i}_${g[0]}`,
+      slot: "",
+      enabled: true,
+      active: emptySkillGem(g[0], false),
+      supports: g.slice(1).map(nm => emptySkillGem(nm, true)),
+      dps: null,
+      avgDmg: null,
+      castSpeed: null,
+      critChance: null
+    }));
+}
+
 export async function decompressPoB(rawText: string): Promise<string> {
   const cleaned = rawText.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/");
   if (cleaned.length < 20) throw new Error("Código PoB muito curto ou vazio.");
@@ -31,7 +92,7 @@ export async function decompressPoB(rawText: string): Promise<string> {
       const text = await new Response(stream).text();
       if (text && text.includes("<PathOfBuilding")) return text;
     } catch {
-      // Tenta próximo formato
+      // tenta próximo formato
     }
   }
   throw new Error("Não foi possível descomprimir o código PoB.");
@@ -88,7 +149,15 @@ export function buildPurchases(c: CharacterStats, penalty = 0): PurchaseHint[] {
   return out.slice(0, 5);
 }
 
-export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0): CharacterStats {
+function numAttr(el: Element | null, attr: string): number | null {
+  if (!el) return null;
+  const v = el.getAttribute(attr);
+  if (v === null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0, ninjaUrl = ""): CharacterStats {
   const doc = new DOMParser().parseFromString(xml, "text/xml");
   if (doc.querySelector("parsererror")) throw new Error("XML inválido dentro do código PoB.");
   const buildEl = doc.querySelector("Build");
@@ -98,11 +167,13 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
   doc.querySelectorAll("Build > PlayerStat").forEach(el => {
     const k = el.getAttribute("stat");
     const v = parseFloat(el.getAttribute("value") ?? "");
-    if (k && Number.isFinite(v)) statMap.set(k, Math.round(v));
+    if (k && Number.isFinite(v)) statMap.set(k, v);
   });
-  const st = (k: string): number | null => (statMap.has(k) ? (statMap.get(k) ?? null) : null);
+  const stInt = (k: string): number | null => (statMap.has(k) ? Math.round(statMap.get(k)!) : null);
+  const stNum = (k: string): number | null => (statMap.has(k) ? statMap.get(k)! : null);
+
   const level = parseInt(buildEl.getAttribute("level") ?? "", 10);
-  if (!Number.isFinite(level) || st("Life") === null) throw new Error("Faltam nível ou vida no código PoB.");
+  if (!Number.isFinite(level) || stInt("Life") === null) throw new Error("Faltam nível ou vida no código PoB.");
 
   const rawItems: Record<string, string> = {};
   doc.querySelectorAll("Items > Item").forEach(el => {
@@ -127,42 +198,110 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
 
   const specEl = doc.querySelector("Tree > Spec");
   const nodesAttr = specEl?.getAttribute("nodes") ?? "";
-  const passivas = nodesAttr ? nodesAttr.split(",").filter(Boolean).length : null;
+  const nodeList = nodesAttr ? nodesAttr.split(",").filter(Boolean) : [];
+  const masteryAttr = specEl?.getAttribute("masteryEffects") ?? "";
+  const masteries = masteryAttr ? masteryAttr.split("},{").filter(Boolean).length : null;
+  const set1Attr = specEl?.getAttribute("weaponSet1") ?? specEl?.getAttribute("nodeSet1") ?? "";
+  const set2Attr = specEl?.getAttribute("weaponSet2") ?? specEl?.getAttribute("nodeSet2") ?? "";
+  const keystonesAttr = specEl?.getAttribute("keystones") ?? "";
+  const notablesAttr = specEl?.getAttribute("notables") ?? "";
+  const ascPtsRaw = parseInt(buildEl.getAttribute("ascendancyPoints") ?? "", 10);
+  const ascPoints = Number.isFinite(ascPtsRaw) ? ascPtsRaw : null;
 
+  const mainGroupIdx = parseInt(buildEl.getAttribute("mainSocketGroup") ?? "1", 10);
+  const fullDps = stNum("CombinedDPS") ?? stNum("TotalDPS") ?? stNum("FullDPS") ?? null;
+  const mainAvgDmg = stNum("AverageDamage") ?? null;
+  const mainSpeed = stNum("Speed") ?? null;
+  const mainCrit = stNum("CritChance") ?? null;
+
+  const skills: SkillGroup[] = [];
   const gemas: string[][] = [];
-  doc.querySelectorAll("Skills > SkillSet > Skill, Skills > Skill").forEach(sk => {
-    const list: string[] = [];
-    sk.querySelectorAll("Gem").forEach(g => {
-      const nm = g.getAttribute("nameSpec") || g.getAttribute("skillId") || "";
-      if (nm) list.push(nm);
+  const skillEls = Array.from(doc.querySelectorAll("Skills > SkillSet > Skill, Skills > Skill"));
+  skillEls.forEach((sk, idx) => {
+    const gemEls = Array.from(sk.querySelectorAll("Gem"));
+    if (!gemEls.length) return;
+    const isMain = idx + 1 === mainGroupIdx;
+    const slot = sk.getAttribute("slot") ?? "";
+    const enabled = sk.getAttribute("enabled") !== "false";
+
+    const parsedGems: GemDetail[] = gemEls.map((g, gi) => {
+      const name = g.getAttribute("nameSpec") || g.getAttribute("skillId") || "";
+      const skillId = (g.getAttribute("skillId") || "").toLowerCase();
+      const isSupport = g.getAttribute("isSupport") === "true"
+        || /support/i.test(skillId)
+        || (gi > 0 && /support|infusion|tempo|focus|effect|pierce|chain|fork|inspiration|destruction|concentration|brutality|swing|combat/i.test(name));
+      return {
+        name,
+        level: numAttr(g, "level"),
+        quality: numAttr(g, "quality"),
+        enabled: g.getAttribute("enabled") !== "false",
+        isSupport,
+        dps: isMain && gi === 0 ? fullDps : numAttr(g, "dps"),
+        avgDmg: isMain && gi === 0 ? mainAvgDmg : numAttr(g, "avgDmg"),
+        castSpeed: isMain && gi === 0 ? mainSpeed : null,
+        critChance: isMain && gi === 0 ? mainCrit : null,
+        spirit: numAttr(g, "spirit")
+      };
+    }).filter(g => Boolean(g.name));
+
+    if (!parsedGems.length) return;
+    const active = parsedGems.find(g => !g.isSupport) ?? parsedGems[0];
+    const supports = parsedGems.filter(g => g !== active);
+    gemas.push([active.name, ...supports.map(s => s.name)]);
+    skills.push({
+      id: `pob_${idx}_${active.name}`,
+      slot,
+      enabled,
+      active,
+      supports,
+      dps: isMain ? fullDps : active.dps,
+      avgDmg: isMain ? mainAvgDmg : active.avgDmg,
+      castSpeed: isMain ? mainSpeed : active.castSpeed,
+      critChance: isMain ? mainCrit : active.critChance
     });
-    if (list.length) gemas.push(list);
   });
 
-  const ascPtsRaw = parseInt(buildEl.getAttribute("ascendancyPoints") ?? "", 10);
+  const treeUrl = specEl?.querySelector("URL")?.textContent?.trim() || ninjaUrl || "";
+  const tree: TreeInfo = {
+    totalNodes: nodeList.length || null,
+    weaponSet1Pts: set1Attr ? set1Attr.split(",").filter(Boolean).length : null,
+    weaponSet2Pts: set2Attr ? set2Attr.split(",").filter(Boolean).length : null,
+    ascPoints,
+    keystones: keystonesAttr ? keystonesAttr.split(",").map(s => s.trim()).filter(Boolean) : [],
+    notables: notablesAttr ? notablesAttr.split(",").map(s => s.trim()).filter(Boolean) : [],
+    masteries,
+    jewelSockets: joias.length || null,
+    url: treeUrl,
+    source: "ninja"
+  };
+
   const c: CharacterStats = {
     nivel: level,
     classe: buildEl.getAttribute("ascendClassName") || buildEl.getAttribute("className") || "",
     baseClasse: buildEl.getAttribute("className") || "",
-    ascPoints: Number.isFinite(ascPtsRaw) ? ascPtsRaw : null,
+    ascPoints,
     liga: buildEl.getAttribute("league") || oldChar?.liga || DEFAULT_LEAGUE,
-    vida: st("Life"),
-    mana: st("Mana"),
-    escudo: st("EnergyShield"),
-    evasao: st("Evasion"),
-    armadura: st("Armour"),
-    forca: st("Str"),
-    destreza: st("Dex"),
-    intel: st("Int"),
-    espirito: st("Spirit"),
-    fogo: st("FireResist"),
-    gelo: st("ColdResist"),
-    raio: st("LightningResist"),
-    caos: st("ChaosResist"),
-    passivas,
+    source: "ninja",
+    fullDps: fullDps !== null ? Math.round(fullDps) : null,
+    vida: stInt("Life"),
+    mana: stInt("Mana"),
+    escudo: stInt("EnergyShield"),
+    evasao: stInt("Evasion"),
+    armadura: stInt("Armour"),
+    forca: stInt("Str"),
+    destreza: stInt("Dex"),
+    intel: stInt("Int"),
+    espirito: stInt("Spirit"),
+    fogo: stInt("FireResist"),
+    gelo: stInt("ColdResist"),
+    raio: stInt("LightningResist"),
+    caos: stInt("ChaosResist"),
+    passivas: nodeList.length || null,
     itens,
     joias,
     gemas,
+    skills,
+    tree,
     compras: [],
     data: new Date().toLocaleString("pt-BR"),
     quando: Date.now(),
@@ -177,6 +316,302 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
     c.notas = `Desde a última leitura: nível ${dn >= 0 ? "+" : ""}${dn}, vida ${dv >= 0 ? "+" : ""}${dv}.`;
   }
   return c;
+}
+
+const GGG_RARITY: Record<number, Rarity> = {
+  0: "NORMAL", 1: "MAGIC", 2: "RARE", 3: "UNIQUE"
+};
+
+function mapGggItem(raw: Record<string, unknown>): ItemData {
+  const frameType = Number(raw.frameType ?? 0);
+  const name = String(raw.name ?? "").trim();
+  const base = String(raw.typeLine ?? raw.baseType ?? "").trim();
+  const mods: string[] = [];
+  for (const key of ["enchantMods", "implicitMods", "explicitMods", "craftedMods", "runeMods"] as const) {
+    if (Array.isArray(raw[key])) {
+      for (const m of raw[key] as unknown[]) mods.push(String(m));
+    }
+  }
+  return {
+    r: GGG_RARITY[frameType] ?? "RARE",
+    n: name || base || "Item",
+    b: name ? base : "",
+    m: mods.slice(0, 16),
+    iconUrl: typeof raw.icon === "string" ? raw.icon : undefined
+  };
+}
+
+function mapGggSlot(invId: string): string {
+  const map: Record<string, string> = {
+    Weapon: "Weapon 1", Offhand: "Weapon 2",
+    Weapon2: "Weapon 1 Swap", Offhand2: "Weapon 2 Swap",
+    Helm: "Helmet", BodyArmour: "Body Armour",
+    Gloves: "Gloves", Boots: "Boots",
+    Belt: "Belt", Amulet: "Amulet",
+    Ring: "Ring 1", Ring2: "Ring 2",
+    Flask: "Flask 1", Flask2: "Flask 2",
+    Charm: "Charm 1", Charm2: "Charm 2", Charm3: "Charm 3"
+  };
+  return map[invId] ?? invId;
+}
+
+export interface ParsedSourceResult {
+  char: CharacterStats;
+  name: string;
+  league: string;
+  asc: AscNode[];
+}
+
+// Lê JSON oficial da API da GGG (ex.: /api/character/{name} ou character-window)
+export function parseGggCharacterJson(payload: Record<string, unknown>, penalty = 0): ParsedSourceResult {
+  const src = (payload.character && typeof payload.character === "object"
+    ? payload.character
+    : payload) as Record<string, unknown>;
+  const name = String(src.name ?? "Exilado");
+  const league = String(src.league ?? DEFAULT_LEAGUE);
+  const classe = String(src.class ?? src.ascendancyClass ?? "");
+  const level = Number(src.level ?? 1);
+  const stats = (src.stats && typeof src.stats === "object" ? src.stats : {}) as Record<string, unknown>;
+
+  const itens: Record<string, ItemData> = {};
+  const joias: ItemData[] = [];
+  const skills: SkillGroup[] = [];
+  const gemas: string[][] = [];
+
+  const eqArr = Array.isArray(src.equipment) ? (src.equipment as Record<string, unknown>[]) : [];
+  for (const eq of eqArr) {
+    const invId = String(eq.inventoryId ?? eq.slot ?? "");
+    const mapped = mapGggItem(eq);
+    if (invId) itens[mapGggSlot(invId)] = mapped;
+    // Gemas soquetadas no equipamento
+    if (Array.isArray(eq.socketedItems) && eq.socketedItems.length) {
+      const parsedGems: GemDetail[] = (eq.socketedItems as Record<string, unknown>[]).map(g => {
+        const gName = String(g.typeLine ?? g.baseType ?? g.name ?? "");
+        const props = Array.isArray(g.properties) ? (g.properties as { name?: string; values?: [string, number][] }[]) : [];
+        const lvlProp = props.find(p => p.name === "Level")?.values?.[0]?.[0];
+        const qProp = props.find(p => p.name === "Quality")?.values?.[0]?.[0];
+        return {
+          name: gName,
+          level: lvlProp ? parseInt(lvlProp, 10) || null : null,
+          quality: qProp ? parseInt(qProp.replace(/[^\d]/g, ""), 10) || null : null,
+          enabled: true,
+          isSupport: Boolean(g.support),
+          dps: null,
+          avgDmg: null,
+          castSpeed: null,
+          critChance: null,
+          spirit: null,
+          iconUrl: typeof g.icon === "string" ? g.icon : undefined
+        };
+      }).filter(g => Boolean(g.name));
+      if (parsedGems.length) {
+        const active = parsedGems.find(g => !g.isSupport) ?? parsedGems[0];
+        const supports = parsedGems.filter(g => g !== active);
+        gemas.push([active.name, ...supports.map(s => s.name)]);
+        skills.push({
+          id: `ggg_${invId}_${active.name}`,
+          slot: mapGggSlot(invId),
+          enabled: true,
+          active,
+          supports,
+          dps: null,
+          avgDmg: null,
+          castSpeed: null,
+          critChance: null
+        });
+      }
+    }
+  }
+
+  const passivesObj = (src.passives && typeof src.passives === "object" ? src.passives : {}) as Record<string, unknown>;
+  const hashes = Array.isArray(passivesObj.hashes) ? passivesObj.hashes : [];
+  const jewelData = Array.isArray(src.jewels) ? (src.jewels as Record<string, unknown>[]) : [];
+  for (const j of jewelData) joias.push(mapGggItem(j));
+
+  const keystones = Array.isArray(passivesObj.keystones) ? passivesObj.keystones.map(String) : [];
+  const notables = Array.isArray(passivesObj.notables) ? passivesObj.notables.map(String) : [];
+  const asc: AscNode[] = Array.isArray(src.ascendancyNodes)
+    ? (src.ascendancyNodes as { name?: string; stats?: string[] }[]).map((n, i) => ({
+        id: `asc_${i}`, icon: "star", name: String(n.name ?? "Ascendência"),
+        effects: Array.isArray(n.stats) ? n.stats.map(String) : []
+      }))
+    : [];
+
+  const numOrNull = (v: unknown): number | null => (v !== undefined && v !== null && Number.isFinite(Number(v)) ? Math.round(Number(v)) : null);
+
+  const char: CharacterStats = {
+    nivel: Number.isFinite(level) ? level : null,
+    classe,
+    ascPoints: numOrNull(passivesObj.ascendancyPoints) ?? (asc.length ? asc.length * 2 : null),
+    liga: league,
+    source: "ggg",
+    fullDps: numOrNull(stats.dps ?? stats.fullDps),
+    vida: numOrNull(stats.life),
+    mana: numOrNull(stats.mana),
+    escudo: numOrNull(stats.energyShield),
+    evasao: numOrNull(stats.evasion),
+    armadura: numOrNull(stats.armour),
+    forca: numOrNull(stats.str ?? stats.strength),
+    destreza: numOrNull(stats.dex ?? stats.dexterity),
+    intel: numOrNull(stats.int ?? stats.intelligence),
+    espirito: numOrNull(stats.spirit),
+    fogo: numOrNull(stats.fireRes ?? stats.fireResistance),
+    gelo: numOrNull(stats.coldRes ?? stats.coldResistance),
+    raio: numOrNull(stats.lightningRes ?? stats.lightningResistance),
+    caos: numOrNull(stats.chaosRes ?? stats.chaosResistance),
+    passivas: hashes.length || numOrNull(passivesObj.total) || null,
+    itens,
+    joias,
+    gemas,
+    skills,
+    tree: {
+      totalNodes: hashes.length || numOrNull(passivesObj.total) || null,
+      weaponSet1Pts: numOrNull(passivesObj.weaponSet1),
+      weaponSet2Pts: numOrNull(passivesObj.weaponSet2),
+      ascPoints: numOrNull(passivesObj.ascendancyPoints) ?? (asc.length ? asc.length * 2 : null),
+      keystones,
+      notables,
+      masteries: null,
+      jewelSockets: joias.length || null,
+      url: `https://www.pathofexile.com/account/view-profile/${encodeURIComponent(String(src.account ?? ""))}/characters`,
+      source: "ggg"
+    },
+    compras: [],
+    data: new Date().toLocaleString("pt-BR"),
+    quando: Date.now(),
+    notas: "Sincronizado via API oficial da GGG.",
+    hasData: true
+  };
+  char.compras = buildPurchases(char, penalty);
+  return { char, name, league, asc };
+}
+
+// Lê JSON exportado do poe.ninja (com suporte a skillDetails/DPS, reforços, keystones e ícones)
+export function parseNinjaCharacterJson(parsed: Record<string, unknown>, penalty = 0): ParsedSourceResult {
+  const src = (parsed.character && typeof parsed.character === "object"
+    ? parsed.character
+    : parsed) as Record<string, unknown>;
+  const stats = (src.stats && typeof src.stats === "object" ? src.stats : {}) as Record<string, unknown>;
+  const num = (...vals: unknown[]): number | null => {
+    for (const v of vals) {
+      if (v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v))) return Math.round(Number(v));
+    }
+    return null;
+  };
+
+  const name = String(src.name ?? src.nome ?? "Exilado");
+  const league = String(src.liga ?? src.league ?? DEFAULT_LEAGUE);
+  const rawSkills = parsed.skills ?? parsed.skillDetails ?? src.skills;
+  let skills: SkillGroup[] = [];
+  const gemas: string[][] = [];
+
+  if (Array.isArray(rawSkills)) {
+    skills = rawSkills.map((entry, idx): SkillGroup | null => {
+      if (!entry || typeof entry !== "object") return null;
+      const o = entry as Record<string, unknown>;
+      const activeName = String(o.name ?? o.active ?? o.gem ?? "");
+      if (!activeName) return null;
+      const dps = num(o.dps, o.combinedDps, o.totalDps);
+      const avgDmg = num(o.avgDmg, o.averageDamage, o.damage);
+      const supRaw = Array.isArray(o.supports ?? o.supportGems) ? (o.supports ?? o.supportGems) as unknown[] : [];
+      const supports: GemDetail[] = supRaw.map(su => {
+        if (typeof su === "string") return emptySkillGem(su, true);
+        const so = su as Record<string, unknown>;
+        return {
+          name: String(so.name ?? ""),
+          level: num(so.level),
+          quality: num(so.quality),
+          enabled: so.enabled !== false,
+          isSupport: true,
+          dps: num(so.dps),
+          avgDmg: null,
+          castSpeed: null,
+          critChance: null,
+          spirit: num(so.spirit)
+        };
+      }).filter(s => Boolean(s.name));
+      gemas.push([activeName, ...supports.map(s => s.name)]);
+      return {
+        id: `ninja_${idx}_${activeName}`,
+        slot: String(o.slot ?? ""),
+        enabled: o.enabled !== false,
+        active: {
+          name: activeName,
+          level: num(o.level),
+          quality: num(o.quality),
+          enabled: o.enabled !== false,
+          isSupport: false,
+          dps,
+          avgDmg,
+          castSpeed: Number.isFinite(Number(o.castSpeed)) ? Number(o.castSpeed) : null,
+          critChance: Number.isFinite(Number(o.critChance)) ? Number(o.critChance) : null,
+          spirit: num(o.spirit)
+        },
+        supports,
+        dps,
+        avgDmg,
+        castSpeed: Number.isFinite(Number(o.castSpeed)) ? Number(o.castSpeed) : null,
+        critChance: Number.isFinite(Number(o.critChance)) ? Number(o.critChance) : null
+      };
+    }).filter((x): x is SkillGroup => x !== null);
+  } else if (Array.isArray(parsed.gemas ?? parsed.gems)) {
+    const legacy = (parsed.gemas ?? parsed.gems) as string[][];
+    gemas.push(...legacy);
+    skills = normalizeLegacyGems(legacy);
+  }
+
+  const maxDps = skills.reduce((acc, s) => Math.max(acc, s.dps ?? 0), 0) || null;
+  const rawTree = (parsed.tree && typeof parsed.tree === "object" ? parsed.tree : {}) as Record<string, unknown>;
+  const asc: AscNode[] = Array.isArray(parsed.asc ?? src.asc)
+    ? ((parsed.asc ?? src.asc) as AscNode[])
+    : [];
+
+  const rawJewels = Array.isArray(parsed.joias ?? parsed.jewels) ? ((parsed.joias ?? parsed.jewels) as ItemData[]) : [];
+  const char: CharacterStats = {
+    nivel: num(src.nivel, src.level),
+    classe: String(src.classe ?? src.ascendancy ?? src.class ?? ""),
+    ascPoints: num(rawTree.ascPoints, src.ascPoints),
+    liga: league,
+    source: "ninja",
+    fullDps: num(src.fullDps, stats.dps, maxDps),
+    vida: num(src.vida, src.life, stats.life),
+    mana: num(src.mana, stats.mana),
+    escudo: num(src.escudo, src.energyShield, stats.energyShield),
+    evasao: num(src.evasao, src.evasion, stats.evasion),
+    armadura: num(src.armadura, src.armour, stats.armour),
+    forca: num(src.forca, src.str, stats.str),
+    destreza: num(src.destreza, src.dex, stats.dex),
+    intel: num(src.intel, src.int, stats.int),
+    espirito: num(src.espirito, src.spirit, stats.spirit),
+    fogo: num(src.fogo, src.fireRes, stats.fireRes),
+    gelo: num(src.gelo, src.coldRes, stats.coldRes),
+    raio: num(src.raio, src.lightningRes, stats.lightningRes),
+    caos: num(src.caos, src.chaosRes, stats.chaosRes),
+    passivas: num(src.passivas, rawTree.totalNodes),
+    itens: ((parsed.itens ?? parsed.items ?? {}) as Record<string, ItemData>),
+    joias: rawJewels,
+    gemas,
+    skills,
+    tree: {
+      totalNodes: num(rawTree.totalNodes, src.passivas),
+      weaponSet1Pts: num(rawTree.weaponSet1Pts),
+      weaponSet2Pts: num(rawTree.weaponSet2Pts),
+      ascPoints: num(rawTree.ascPoints, src.ascPoints),
+      keystones: Array.isArray(rawTree.keystones) ? rawTree.keystones.map(String) : [],
+      notables: Array.isArray(rawTree.notables) ? rawTree.notables.map(String) : [],
+      masteries: num(rawTree.masteries),
+      jewelSockets: rawJewels.length || null,
+      url: String(rawTree.url ?? src.ninjaUrl ?? ""),
+      source: "ninja"
+    },
+    compras: [],
+    data: new Date().toLocaleString("pt-BR"),
+    quando: Date.now(),
+    notas: "",
+    hasData: true
+  };
+  char.compras = buildPurchases(char, penalty);
+  return { char, name, league, asc };
 }
 
 export function matchNinjaRewards(text: string, rewards: QuestRewardState[]): { updated: QuestRewardState[]; matched: number } {

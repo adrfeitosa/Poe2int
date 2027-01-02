@@ -118,7 +118,7 @@ class GoogleSyncService {
 
   async saveBackup(): Promise<void> {
     if (!this.token) throw new Error("Conecte sua conta Google na aba Conta.");
-    const payload = JSON.stringify({ app: "Exílio", version: "4.0.0", data: store.state });
+    const payload = store.serializeForCloud();
     const existing = await this.findBackupId();
     const meta: Record<string, unknown> = { name: DRIVE_FILE_NAME, mimeType: "application/json" };
     if (!existing) meta.parents = ["appDataFolder"];
@@ -144,7 +144,7 @@ class GoogleSyncService {
       headers: { Authorization: `Bearer ${this.token}` }
     });
     if (!res.ok) throw new Error("Falha ao baixar backup do Google Drive.");
-    return store.importJson(await res.text());
+    return store.restoreFromCloud(await res.text());
   }
 }
 

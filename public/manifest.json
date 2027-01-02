@@ -1,7 +1,7 @@
 {
   "name": "Exílio — Path of Exile 2",
   "short_name": "Exílio",
-  "description": "Companion PWA para Path of Exile 2: HUD modular, equipamentos, gemas, campanha 1–6 em %, poe2db, trade inteligente e IA Orio.",
+  "description": "Companion PWA para Path of Exile 2: poe.ninja, API oficial GGG, HUD modular, equipamentos, gemas, árvore, trade com Orio.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
