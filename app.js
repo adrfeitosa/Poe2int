@@ -570,12 +570,12 @@ const UI = {
   },
 
   showSysTab(tab) {
-    ["options","connections","profile"].forEach(k => {
+    ["options","connections","data","profile"].forEach(k => {
       $("stab-" + k).hidden = k !== tab;
       const btn = $("sys-tabs").querySelector(`[data-stab="${k}"]`);
       if (btn) btn.setAttribute("aria-pressed", String(k === tab));
     });
-    if (tab === "profile") {
+    if (tab === "profile") { if ($("g-client-id")) $("g-client-id").value = localStorage.getItem("exilio_g_client_id") || "";
       const p = Store.getProfile();
       $("prof-name").value = p.name;
       $("prof-url").value = p.ninjaUrl;
@@ -587,16 +587,17 @@ const UI = {
   show(v) {
     this.view = v;
     const isOpt = ["sync","prog","info","sys"].includes(v);
-    $("nav").hidden = Store.state.showNav === false;
+    const navFab = $("nav-fab");
+    const navEl = $("nav");
+    const showNavBtn = Store.state.showNav !== false;
+    if (navFab) {
+      navFab.classList.toggle("collapsed", !showNavBtn);
+      navFab.setAttribute("aria-expanded", "false");
+    }
+    navEl.hidden = true;
+    document.body.classList.remove("with-rail", "with-rail-wide");
     $("cfg").setAttribute("aria-expanded", "false");
     $("menu-pop").hidden = true;
-
-    const mode = Store.state.railMode || "icons";
-    const navEl = $("nav");
-    navEl.classList.toggle("expanded", mode === "expanded");
-    navEl.classList.toggle("collapsed", mode === "hidden");
-    document.body.classList.toggle("with-rail", mode === "icons");
-    document.body.classList.toggle("with-rail-wide", mode === "expanded");
 
     const botMenu = [
       ["","wp",t("gear")],
@@ -604,12 +605,9 @@ const UI = {
       ["tree","star",t("tree")],
       ["buy","shield",t("buy")]
     ];
-    const toggleLbl = mode === "expanded" ? "◀ Ícones" : "▶ Texto";
-    navEl.innerHTML =
-      `<button type="button" class="nav-toggle" data-rail-toggle="1" title="Alternar ícones/texto">${toggleLbl}</button>` +
-      botMenu.map(([k, i, n]) =>
-        `<button type="button" data-v="${k}" aria-pressed="${v === k}">${ic(i)}<span class="nav-lbl">${esc(n)}</span></button>`
-      ).join("");
+    navEl.innerHTML = botMenu.map(([k, i, n]) =>
+      `<button type="button" data-v="${k}" aria-pressed="${v === k}">${ic(i)}<span>${esc(n)}</span></button>`
+    ).join("");
 
     $("home").hidden = isOpt || v === "tree";
     $("hero").hidden = v !== "";
@@ -880,10 +878,10 @@ const UI = {
       this.appendAiMsg("bot", reply + (enhanced ? "\n\n(Dica: cole sua chave Gemini acima para respostas geradas na nuvem.)" : ""));
       return;
     }
-    this.appendAiMsg("bot", "Consultando Gemini...");
+    this.appendAiMsg("bot", "Gema está pensando...");
     const waiting = $("ai-log").lastElementChild;
     const s = this.buildCharSummary();
-    const fullPrompt = `Você é um assistente especialista em Path of Exile 2 dentro do PWA Exílio Companion. Contexto do char: ${JSON.stringify(s)}. Pergunta: ${prompt}. Responda curto, direto e em PT-BR.`;
+    const fullPrompt = `Você é a Gema, assistente especialista em Path of Exile 2 (extensão do Gemini) dentro do PWA Exílio Companion. Contexto do char: ${JSON.stringify(s)}. Pergunta: ${prompt}. Responda curto, direto e em PT-BR.`;
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(key)}`;
       const res = await fetch(url, {
@@ -918,6 +916,7 @@ const UI = {
       const modal = $("ai-modal");
       const opening = modal.hidden;
       modal.hidden = !opening;
+      if (opening) { $("nav").hidden = true; if ($("nav-fab")) $("nav-fab").setAttribute("aria-expanded", "false"); }
       if (opening && !$("ai-log").childElementCount) {
         this.appendAiMsg("bot", this.localAiAdvice("char"));
       }
@@ -972,6 +971,10 @@ const UI = {
         $("menu-pop").hidden = true;
         $("cfg").setAttribute("aria-expanded", "false");
       }
+      if (!e.target.closest("#nav") && !e.target.closest("#nav-fab")) {
+        $("nav").hidden = true;
+        if ($("nav-fab")) $("nav-fab").setAttribute("aria-expanded", "false");
+      }
     });
     $("menu-pop").onclick = e => {
       const b = e.target.closest("[data-m]");
@@ -993,9 +996,7 @@ const UI = {
     };
     $("sw-gfx").onclick = () => { Store.state.lite = !Store.state.lite; Store.saveLocal(); this.render(); };
     $("sw-nav").onclick = () => {
-      const hiddenNow = Store.state.railMode === "hidden";
-      Store.state.railMode = hiddenNow ? "icons" : "hidden";
-      Store.state.showNav = hiddenNow;
+      Store.state.showNav = Store.state.showNav === false ? true : false;
       Store.saveLocal();
       this.show(this.view);
     };
@@ -1025,15 +1026,21 @@ const UI = {
       this.setMsg("cst", active.length ? `Fontes ativas prontas: ${active.join(", ")}.` : "Nenhuma fonte ativada.", active.length ? "ok" : "warn");
     };
     $("led").onclick = () => { this.sysTab = "connections"; this.show("sys"); };
+    $("nav-fab").onclick = e => {
+      e.stopPropagation();
+      const navEl = $("nav");
+      const opening = navEl.hidden;
+      navEl.hidden = !opening;
+      $("nav-fab").setAttribute("aria-expanded", String(opening));
+      if (opening && $("ai-modal")) $("ai-modal").hidden = true;
+    };
     $("nav").onclick = e => {
-      if (e.target.closest("[data-rail-toggle]")) {
-        Store.state.railMode = Store.state.railMode === "expanded" ? "icons" : "expanded";
-        Store.saveLocal();
-        this.show(this.view);
-        return;
-      }
       const b = e.target.closest("[data-v]");
-      if (b) this.show(b.dataset.v);
+      if (b) {
+        $("nav").hidden = true;
+        $("nav-fab").setAttribute("aria-expanded", "false");
+        this.show(b.dataset.v);
+      }
     };
     $("sw").onclick = e => { const b = e.target.closest("[data-set]"); if (b) { this.set = +b.dataset.set; this.sel = null; this.render(); } };
     $("eq").onclick = e => {
@@ -1084,6 +1091,37 @@ const UI = {
       const { updated, matched } = Parser.matchNinjaRewards(txt, Store.state.d.quests || DEFAULT_QUEST_REWARDS);
       Store.change(d => { d.quests = updated; });
       this.setMsg("nst", matched ? `${matched} recompensa(s) reconhecida(s) e marcada(s)!` : "Nenhuma recompensa reconhecida no texto.", matched ? "ok" : "warn");
+    };
+        $("btn-check-upd").onclick = async () => {
+      this.setMsg("inst-msg", "Verificando nova versão...", "");
+      if (!("serviceWorker" in navigator)) {
+        this.setMsg("inst-msg", "Service Worker indisponível neste navegador.", "warn");
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update();
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: "SKIP_WAITING" });
+            this.setMsg("inst-msg", "Nova versão encontrada! Atualizando...", "ok");
+            setTimeout(() => window.location.reload(), 400);
+            return;
+          }
+        }
+        this.setMsg("inst-msg", "Você já está na versão mais recente (v3.16.0).", "ok");
+      } catch {
+        this.setMsg("inst-msg", "Não foi possível verificar agora (modo offline).", "warn");
+      }
+    };
+    $("btn-google-login").onclick = () => {
+      const cid = ($("g-client-id").value || "").trim();
+      if (!cid) {
+        this.setMsg("drive-msg", "Informe um Client ID do Google Cloud para ativar o OAuth2.", "warn");
+        return;
+      }
+      localStorage.setItem("exilio_g_client_id", cid);
+      this.setMsg("drive-msg", "Client ID salvo localmente. Integração OAuth2 pronta para o próximo passo.", "ok");
     };
     $("save-profile").onclick = () => {
       const name = $("prof-name").value.trim() || DEFAULT_PROFILE.name;
