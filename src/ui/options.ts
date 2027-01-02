@@ -214,20 +214,32 @@ export function renderOptions(ctx: OptionsContext): void {
               </select>
             </div>
           </div>
+
+          <div class="opt-item opt-item-mini">
+            <div class="row" style="gap:6px;align-items:center">
+              <span class="dot ${orio.hasSessionKey() ? "on" : ""}"></span>
+              <strong>${orio.hasSessionKey() ? "Gemini API vinculada" : "Sem chave Gemini"}</strong>
+            </div>
+            <a class="btn-xs btn-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obter chave</a>
+          </div>
+
           <div class="field">
-            <label for="orio-cfg-key">Chave Gemini API (opcional)</label>
+            <label for="orio-cfg-key">Chave Gemini API</label>
             <input id="orio-cfg-key" type="password" autocomplete="off" value="${esc(orio.getSessionKey())}" placeholder="AIza...">
-            <small class="mut">Sem chave, o Orio usa o DB local <code>repoe-fork/poe2</code> para upgrades, gemas e joias.</small>
+            <small class="mut">Fica salva apenas neste aparelho (mantida entre updates do APK). Sem chave, o Orio roda 100% local.</small>
           </div>
           <div class="opt-item opt-item-mini">
-            <div><strong>Lembrar chave neste aparelho</strong></div>
-            <button type="button" class="sw-toggle" id="sw-orio-persist" role="switch" aria-checked="${oc.persistKey}" aria-label="Lembrar chave Gemini"></button>
+            <div><strong>Manter fixa neste aparelho</strong></div>
+            <button type="button" class="sw-toggle" id="sw-orio-persist" role="switch" aria-checked="${oc.persistKey}" aria-label="Manter chave Gemini fixa"></button>
           </div>
-          <div class="row" style="gap:6px">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
             <button type="button" id="btn-orio-save-key" class="btn-xs btn-primary">Salvar chave</button>
-            <button type="button" id="btn-orio-open-chat" class="btn-xs">✦ Abrir chat</button>
-            <button type="button" id="btn-orio-clear-hist" class="btn-xs danger-outline">Limpar chat</button>
+            <button type="button" id="btn-orio-test-key" class="btn-xs">Testar</button>
+            ${orio.hasSessionKey() ? `<button type="button" id="btn-orio-remove-key" class="btn-xs danger-outline">Remover</button>` : ""}
+            <button type="button" id="btn-orio-open-chat" class="btn-xs">✦ Chat</button>
+            <button type="button" id="btn-orio-clear-hist" class="btn-xs">Limpar chat</button>
           </div>
+          <p id="orio-key-msg" class="msg" role="status"></p>
         </div>
       </div>
     </div>
@@ -507,9 +519,36 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
       return;
     }
     if (target.id === "btn-orio-save-key") {
-      const k = byId<HTMLInputElement>("orio-cfg-key")?.value ?? "";
+      const k = (byId<HTMLInputElement>("orio-cfg-key")?.value ?? "").trim();
       orio.setSessionKey(k);
-      toast(k.trim() ? "Chave Gemini salva!" : "Chave Gemini limpa.", k.trim() ? "ok" : "warn");
+      renderOptions(ctx);
+      setInlineMsg(
+        "orio-key-msg",
+        k ? (store.state.orio.persistKey ? "Chave vinculada e salva neste aparelho!" : "Chave salva apenas nesta sessão.") : "Chave removida.",
+        k ? "ok" : "warn"
+      );
+      toast(k ? "Chave Gemini salva!" : "Chave Gemini limpa.", k ? "ok" : "warn");
+      return;
+    }
+    if (target.id === "btn-orio-test-key") {
+      const k = (byId<HTMLInputElement>("orio-cfg-key")?.value ?? "").trim();
+      setInlineMsg("orio-key-msg", "Testando conexão com Gemini API...");
+      const result = await orio.testGeminiKey(k || undefined);
+      if (result.ok && k) {
+        orio.setSessionKey(k);
+        renderOptions(ctx);
+        setInlineMsg("orio-key-msg", result.message, "ok");
+        toast("Gemini conectado!", "ok");
+        return;
+      }
+      setInlineMsg("orio-key-msg", result.message, result.ok ? "ok" : "err");
+      return;
+    }
+    if (target.id === "btn-orio-remove-key") {
+      orio.setSessionKey("");
+      renderOptions(ctx);
+      setInlineMsg("orio-key-msg", "Chave Gemini removida deste aparelho.", "warn");
+      toast("Chave removida.", "warn");
       return;
     }
     if (target.id === "btn-orio-open-chat") {

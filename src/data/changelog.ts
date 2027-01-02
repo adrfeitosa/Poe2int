@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.7.0";
-export const APP_SW_CACHE = "exilio-v4.7.0";
+export const APP_VERSION = "v4.7.1";
+export const APP_SW_CACHE = "exilio-v4.7.1";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,17 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.7.0",
+    ver: "v4.7.1",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Opções → Agente: chave Gemini API agora fica fixa neste aparelho por padrão (mantida ao fechar o app e entre updates do APK).",
+      "Adicionado indicador de status (LED verde), link direto para gerar chave no Google AI Studio, botão Testar conexão e botão Remover."
+    ]
+  },
+  {
+    ver: "v4.7.0",
+    date: "02/01/2027",
     items: [
       "Android: barra de status e navegação escuras (#0a0d14) com texto claro e safe-area corrigida.",
       "Equipamentos: ícones de afixos agora aparecem diretamente sobre cada peça, com barra de filtros (pinça) e opções de posição (direita/esquerda/topo/base) e direção (lista/linha).",

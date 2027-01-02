@@ -524,6 +524,25 @@ export class OrioEngine {
     }
   }
 
+  hasSessionKey(): boolean {
+    return this.getSessionKey().length >= 10;
+  }
+
+  async testGeminiKey(candidate?: string): Promise<{ ok: boolean; message: string }> {
+    const key = (candidate ?? this.getSessionKey()).trim();
+    if (!key) return { ok: false, message: "Informe uma chave Gemini API primeiro." };
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
+        headers: { "x-goog-api-key": key }
+      });
+      if (res.ok) return { ok: true, message: "Chave Gemini válida e conectada!" };
+      const body = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+      return { ok: false, message: body?.error?.message || `Chave recusada (HTTP ${res.status}).` };
+    } catch {
+      return { ok: false, message: "Sem conexão para validar a chave agora." };
+    }
+  }
+
   formatEconomyReply(query?: string): OrioReply {
     const rates = store.state.economy;
     const parsed = query ? parseCurrencyQuery(query) : null;

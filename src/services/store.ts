@@ -19,7 +19,7 @@ const LEGACY_KEYS = ["exilio_v4", "exilio_v38", "exilio_v34", "exilio_v33", "exi
 export function defaultOrioConfig(): OrioConfig {
   return {
     defaultMode: "local",
-    persistKey: false,
+    persistKey: true,
     persona: "economist",
     goalPreset: "balanced",
     farmRateExPerHour: 35,
