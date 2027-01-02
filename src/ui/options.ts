@@ -13,9 +13,21 @@ import {
 } from "../services/parser";
 import { isRepoeLoaded } from "../services/repoe";
 import { store } from "../services/store";
-import { checkLatestApkRelease, formatBytesMb, isNativeApk, RELEASES_PAGE_URL, type ApkReleaseInfo } from "../services/updater";
+import {
+  checkLatestApkRelease,
+  checkOtaManifest,
+  downloadAndApplyOta,
+  formatBytesMb,
+  getRunningBundleVersion,
+  isNativeApk,
+  RELEASES_PAGE_URL,
+  type ApkReleaseInfo,
+  type OtaManifest
+} from "../services/updater";
 import type { GearOverlayDir, GearOverlayPos, OrioPersona, SysTabId } from "../types";
 import { backHudBtn, byId, esc, setInlineMsg, toast } from "./dom";
+
+let pendingOta: OtaManifest | null = null;
 
 const UPD_LOG_KEY = "exilio_upd_log";
 
@@ -63,7 +75,7 @@ export function renderOptions(ctx: OptionsContext): void {
   const logs = getUpdateLogs();
   const lastLog = logs[0] ? ` · ${logs[0].slice(1, 17)}` : "";
   const nativeApk = isNativeApk();
-  const runtimeLabel = nativeApk ? "APK Android (HTTP nativo)" : "PWA Web";
+  const runtimeLabel = nativeApk ? "APK Android · OTA automático" : "PWA Web";
 
   host.innerHTML = `
     <div class="subpage-head">
@@ -565,10 +577,43 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
 
     // Atualização SW & GitHub Releases (APK Android)
     if (target.id === "btn-install" && ctx.deferredInstall) { await ctx.deferredInstall(); return; }
+    if (target.id === "btn-apply-ota" && pendingOta) {
+      setInlineMsg("inst-msg", `Baixando e aplicando v${pendingOta.version}...`);
+      const btn = target as HTMLButtonElement;
+      btn.disabled = true;
+      const res = await downloadAndApplyOta(pendingOta, true);
+      if (!res.ok) {
+        btn.disabled = false;
+        setInlineMsg("inst-msg", res.error || "Falha ao aplicar atualização OTA.", "err");
+      } else {
+        pushUpdateLog(`Atualizado via OTA para v${res.version}.`);
+      }
+      return;
+    }
     if (target.id === "btn-check-upd") {
       setInlineMsg("inst-msg", "Verificando nova versão...");
       let swUpdated = false;
       try {
+        if (isNativeApk()) {
+          const running = await getRunningBundleVersion(APP_VERSION);
+          const ota = await checkOtaManifest(running).catch(() => null);
+          const box = byId("apk-upd-box");
+          if (ota?.hasUpdate && box) {
+            pendingOta = ota;
+            box.hidden = false;
+            box.innerHTML = `
+              <div class="apk-upd-banner">
+                <div>
+                  <strong>Atualização rápida: v${esc(ota.version)}</strong>
+                  <small>Direto no app — sem baixar APK</small>
+                </div>
+                <button type="button" id="btn-apply-ota" class="btn-sm btn-primary">Atualizar agora</button>
+              </div>`;
+            pushUpdateLog(`OTA disponível: v${ota.version}.`);
+            setInlineMsg("inst-msg", `Nova versão v${ota.version} pronta para aplicar sem baixar APK!`, "ok");
+            return;
+          }
+        }
         if ("serviceWorker" in navigator && !isNativeApk()) {
           const reg = await navigator.serviceWorker.getRegistration();
           if (reg) {

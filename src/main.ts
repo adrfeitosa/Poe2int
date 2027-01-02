@@ -2,9 +2,11 @@ import "./styles.css";
 import { tr } from "./data/i18n";
 import { uiIc } from "./data/icons";
 import { extractAccountFromNinjaUrl } from "./services/parser";
+import { APP_VERSION } from "./data/changelog";
 import { loadKnowledgeIndex } from "./services/knowledge";
 import { loadRepoeIndex } from "./services/repoe";
 import { store } from "./services/store";
+import { checkOtaManifest, downloadAndApplyOta, getRunningBundleVersion, initOtaUpdater, isNativeApk } from "./services/updater";
 import type { CharTabId, HeroModules, SysTabId, ViewId } from "./types";
 import { bindCharacterEvents, renderCharacter, type CharacterUiState } from "./ui/character";
 import { byId, esc, openFormModal, toast } from "./ui/dom";
@@ -336,6 +338,24 @@ store.subscribe(renderAll);
 showView("");
 void loadRepoeIndex(() => renderAll());
 void loadKnowledgeIndex();
+
+if (isNativeApk()) {
+  void initOtaUpdater().then(async () => {
+    window.setTimeout(async () => {
+      try {
+        const running = await getRunningBundleVersion(APP_VERSION);
+        const manifest = await checkOtaManifest(running);
+        if (!manifest?.hasUpdate) return;
+        const res = await downloadAndApplyOta(manifest, false);
+        if (res.ok) {
+          toast(`Atualização v${res.version} pronta! Reabra o app para aplicar.`, "ok");
+        }
+      } catch {
+        // Silencioso se offline
+      }
+    }, 2000);
+  });
+}
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

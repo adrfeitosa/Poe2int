@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.7.1";
-export const APP_SW_CACHE = "exilio-v4.7.1";
+export const APP_VERSION = "v4.8.0";
+export const APP_SW_CACHE = "exilio-v4.8.0";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,18 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.7.1",
+    ver: "v4.8.0",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Atualização automática interna (OTA / Live Update): o app Android agora baixa e aplica novas versões direto do GitHub Pages (~450 KB) sem precisar baixar ou instalar novo APK.",
+      "Checagem silenciosa em segundo plano ao abrir + botão 'Atualizar agora' em Opções → Verificar.",
+      "Verificação de integridade SHA-256 e rollback automático caso algum bundle falhe ao iniciar."
+    ]
+  },
+  {
+    ver: "v4.7.1",
+    date: "02/01/2027",
     items: [
       "Opções → Agente: chave Gemini API agora fica fixa neste aparelho por padrão (mantida ao fechar o app e entre updates do APK).",
       "Adicionado indicador de status (LED verde), link direto para gerar chave no Google AI Studio, botão Testar conexão e botão Remover."

@@ -8,8 +8,8 @@ import { recommendBasesForSlot, searchKnowledge, setKnowledgeDataForTest } from 
 import { buildTradeUrl, comparePastedItem, estimateEhp, looksLikePastedItem, orio, parseItemModStats, recommendJewels, recommendSupportsForSkill } from "../src/services/orio";
 import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
 import { repoeCompatibleSupports, repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
-import { createEmptyChar, store } from "../src/services/store";
-import { compareSemver, extractReleaseInfo } from "../src/services/updater";
+import { createEmptyChar, defaultOrioConfig, store } from "../src/services/store";
+import { compareSemver, extractOtaManifest, extractReleaseInfo } from "../src/services/updater";
 import { formatSupportTier } from "../src/ui/gems";
 
 describe("Campaign PoE2 1.0", () => {
@@ -481,4 +481,30 @@ describe("Exílio v4.7.0 (Roman Tiers, Smart Orio & Direct Upgrades)", () => {
     orio.setFocusedSkill("");
   });
 });
+
+describe("Exílio v4.8.0 (OTA Live Update & Persistent Key)", () => {
+  it("parses self-hosted OTA manifest and detects newer versions", () => {
+    const newer = extractOtaManifest({
+      version: "4.8.1",
+      url: "https://adrfeitosa.github.io/Poe2int/exilio-bundle.zip?v=4.8.1",
+      checksum: "abc123"
+    }, "v4.8.0");
+    expect(newer?.hasUpdate).toBe(true);
+    expect(newer?.version).toBe("4.8.1");
+    expect(newer?.checksum).toBe("abc123");
+
+    const same = extractOtaManifest({
+      version: "4.8.0",
+      url: "https://adrfeitosa.github.io/Poe2int/exilio-bundle.zip?v=4.8.0"
+    }, "4.8.0");
+    expect(same?.hasUpdate).toBe(false);
+
+    expect(extractOtaManifest({ version: "", url: "" }, "4.8.0")).toBeNull();
+  });
+
+  it("defaults Gemini API key persistence to true", () => {
+    expect(defaultOrioConfig().persistKey).toBe(true);
+  });
+});
+
 

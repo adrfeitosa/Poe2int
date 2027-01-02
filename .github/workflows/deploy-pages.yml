@@ -39,6 +39,25 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+      - name: Package OTA bundle & manifest for Android app
+        run: |
+          (cd dist && zip -r ../exilio-bundle.zip . -x "*.map" >/dev/null)
+          SHA256="$(sha256sum exilio-bundle.zip | awk '{print $1}')"
+          VERSION="$(node -p "require('./package.json').version")"
+          mv exilio-bundle.zip dist/exilio-bundle.zip
+          node -e '
+            const fs = require("fs");
+            const ver = process.argv[1];
+            const sum = process.argv[2];
+            fs.writeFileSync("dist/ota-manifest.json", JSON.stringify({
+              version: ver,
+              url: "https://adrfeitosa.github.io/Poe2int/exilio-bundle.zip?v=" + encodeURIComponent(ver),
+              checksum: sum,
+              updatedAt: new Date().toISOString()
+            }, null, 2));
+          ' "$VERSION" "$SHA256"
+          cat dist/ota-manifest.json
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:

@@ -1,9 +1,26 @@
-// Atualizador integrado via GitHub Releases para o APK Android (Capacitor) e detecção de runtime.
+// Atualizador integrado: OTA automático (Live Update via GitHub Pages) + fallback GitHub Releases (APK).
 import { Capacitor } from "@capacitor/core";
+import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
 export const GITHUB_REPO = "adrfeitosa/Poe2int";
+export const OTA_MANIFEST_URL = "https://adrfeitosa.github.io/Poe2int/ota-manifest.json";
 export const RELEASES_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
+
+export interface OtaManifest {
+  version: string;
+  url: string;
+  checksum?: string;
+  updatedAt?: string;
+  hasUpdate: boolean;
+}
+
+export interface OtaApplyResult {
+  ok: boolean;
+  version: string;
+  applied: boolean;
+  error?: string;
+}
 
 export interface ApkReleaseInfo {
   tag: string;
@@ -77,6 +94,78 @@ export function extractReleaseInfo(payload: GithubReleasePayload, currentVersion
     apkSize: typeof apk?.size === "number" ? apk.size : null,
     hasUpdate: compareSemver(version, currentVersion) > 0
   };
+}
+
+export function extractOtaManifest(payload: { version?: string; url?: string; checksum?: string; updatedAt?: string }, currentVersion: string): OtaManifest | null {
+  const version = String(payload.version ?? "").trim().replace(/^v/i, "");
+  const url = String(payload.url ?? "").trim();
+  if (!version || !url) return null;
+  return {
+    version,
+    url,
+    checksum: payload.checksum ? String(payload.checksum).trim() : undefined,
+    updatedAt: payload.updatedAt ? String(payload.updatedAt) : undefined,
+    hasUpdate: compareSemver(version, currentVersion) > 0
+  };
+}
+
+export async function initOtaUpdater(): Promise<void> {
+  if (!isNativeApk()) return;
+  try {
+    await CapacitorUpdater.notifyAppReady();
+  } catch {
+    // Silencioso em ambientes sem plugin
+  }
+}
+
+export async function getRunningBundleVersion(fallbackVersion: string): Promise<string> {
+  const cleanFallback = fallbackVersion.replace(/^v/i, "");
+  if (!isNativeApk()) return cleanFallback;
+  try {
+    const info = await CapacitorUpdater.current();
+    const bVer = info?.bundle?.version?.trim().replace(/^v/i, "");
+    if (info?.bundle?.id && info.bundle.id !== "builtin" && bVer) {
+      return bVer;
+    }
+  } catch {
+    // Usa versão do código
+  }
+  return cleanFallback;
+}
+
+export async function checkOtaManifest(currentVersion: string): Promise<OtaManifest | null> {
+  const url = `${OTA_MANIFEST_URL}?t=${Date.now()}`;
+  const res = await fetch(url, { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status} ao verificar atualização OTA.`);
+  const payload = (await res.json()) as { version?: string; url?: string; checksum?: string; updatedAt?: string };
+  return extractOtaManifest(payload, currentVersion);
+}
+
+export async function downloadAndApplyOta(manifest: OtaManifest, applyNow: boolean): Promise<OtaApplyResult> {
+  if (!isNativeApk()) {
+    return { ok: false, version: manifest.version, applied: false, error: "OTA disponível apenas no APK Android." };
+  }
+  try {
+    const bundle = await CapacitorUpdater.download({
+      url: manifest.url,
+      version: manifest.version,
+      checksum: manifest.checksum
+    });
+    if (applyNow) {
+      await CapacitorUpdater.set({ id: bundle.id });
+      return { ok: true, version: manifest.version, applied: true };
+    }
+    await CapacitorUpdater.next({ id: bundle.id });
+    return { ok: true, version: manifest.version, applied: false };
+  } catch (err) {
+    return {
+      ok: false,
+      version: manifest.version,
+      applied: false,
+      error: err instanceof Error ? err.message : "Falha ao baixar atualização OTA."
+    };
+  }
 }
 
 export async function checkLatestApkRelease(currentVersion: string): Promise<ApkReleaseInfo | null> {
