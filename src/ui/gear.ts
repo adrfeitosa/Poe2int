@@ -144,7 +144,7 @@ export function renderGear(ui: GearUiState): void {
       const tradeUrl = buildTradeUrl(tradeSlot, rec.profile.league, "budget");
       detHtml = `
         <div class="det-head">
-          <div class="det-thumb" style="--r:${color}">${slotImageHtml(item, selected.icon)}</div>
+          <div class="det-thumb" style="--r:${color}">${slotImageHtml(item, selected.icon, selected.slotKey)}</div>
           <div class="det-title">
             <strong style="--r:${color}">${esc(nm)}</strong>
             <div class="det-base">${esc(selected.label)}${base ? ` · ${esc(base)}` : ""} · ${esc(item.r)}</div>

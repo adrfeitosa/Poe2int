@@ -42,11 +42,82 @@ export interface ResolvedTreeBreakdown {
 let itemsMap: Record<string, ItemTuple> | null = null;
 let gemsMap: Record<string, GemTuple> | null = null;
 let treeMap: Record<string, TreeTuple> | null = null;
+let ptItemsMap: Map<string, ItemTuple> = new Map();
+let ptGemsMap: Map<string, GemTuple> = new Map();
 let metaInfo: RepoeMeta | null = null;
 let loadPromise: Promise<void> | null = null;
 
-const keyOf = (s: string | undefined): string => (s ?? "").trim().toLowerCase();
+const GENERIC_SINGLE_WORDS = new Set([
+  "of", "the", "a", "an", "de", "do", "da", "dos", "das", "to", "in", "on", "for",
+  "greater", "lesser", "grand", "medium", "ultimate", "superior", "corrupted",
+  "life", "mana", "fire", "cold", "lightning", "chaos", "iron", "gold", "silver",
+  "ring", "amulet", "belt", "helm", "helmet", "boots", "gloves", "shield", "sword",
+  "axe", "mace", "bow", "staff", "wand", "spear", "flask", "charm", "jewel", "rune"
+]);
+
+const keyOf = (s: string | undefined): string =>
+  (s ?? "")
+    .replace(/\{[^}]*\}/g, " ")
+    .replace(/^(superior|synthesised|fractured|corrupted|mirrored|sanctified)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
 const toArtUrl = (rel: string | undefined): string => (rel ? `${REPOE_ART_BASE}${rel}` : "");
+
+function rebuildReverseMaps(): void {
+  ptItemsMap = new Map();
+  if (itemsMap) {
+    for (const tuple of Object.values(itemsMap)) {
+      const ptKey = keyOf(tuple[0]);
+      if (ptKey && (!ptItemsMap.has(ptKey) || (!ptItemsMap.get(ptKey)![1] && tuple[1]))) {
+        ptItemsMap.set(ptKey, tuple);
+      }
+    }
+  }
+  ptGemsMap = new Map();
+  if (gemsMap) {
+    for (const tuple of Object.values(gemsMap)) {
+      const ptKey = keyOf(tuple[0]);
+      if (ptKey && (!ptGemsMap.has(ptKey) || (!ptGemsMap.get(ptKey)![1] && tuple[1]))) {
+        ptGemsMap.set(ptKey, tuple);
+      }
+    }
+  }
+}
+
+function lookupItemExact(k: string): ItemTuple | null {
+  if (!k) return null;
+  return itemsMap?.[k] ?? ptItemsMap.get(k) ?? null;
+}
+
+// Busca exata e, em seguida, por n-gramas (resolve frascos/patuás/joias mágicos com prefixo/sufixo)
+function lookupItemSmart(raw: string | undefined): ItemTuple | null {
+  const clean = keyOf(raw);
+  if (!clean) return null;
+  const exact = lookupItemExact(clean);
+  if (exact) return exact;
+
+  // Sem sufixo " of ..." / " de ..."
+  const withoutOf = clean.replace(/\s+(of|de|do|da)\s+.+$/i, "").trim();
+  if (withoutOf && withoutOf !== clean) {
+    const hit = lookupItemExact(withoutOf);
+    if (hit) return hit;
+  }
+
+  // N-gramas contíguos do maior para o menor (ex.: "bubbling ultimate life flask of staunching" -> "ultimate life flask")
+  const words = clean.split(" ").filter(Boolean);
+  const maxLen = Math.min(5, words.length);
+  for (let len = maxLen; len >= 1; len--) {
+    for (let i = 0; i <= words.length - len; i++) {
+      const phrase = words.slice(i, i + len).join(" ");
+      if (len === 1 && (phrase.length < 4 || GENERIC_SINGLE_WORDS.has(phrase))) continue;
+      const hit = lookupItemExact(phrase);
+      if (hit && hit[1]) return hit;
+    }
+  }
+  return null;
+}
 
 export function isRepoeLoaded(): boolean {
   return Boolean(itemsMap && gemsMap && treeMap);
@@ -58,15 +129,16 @@ export function getRepoeMeta(): RepoeMeta | null {
 
 // Permite injeção direta em testes unitários
 export function setRepoeDataForTest(data: {
-  items?: Record<string, ItemTuple>;
-  gems?: Record<string, GemTuple>;
-  tree?: Record<string, TreeTuple>;
+  items?: Record<string, ItemTuple> | null;
+  gems?: Record<string, GemTuple> | null;
+  tree?: Record<string, TreeTuple> | null;
   meta?: RepoeMeta | null;
 }): void {
   if (data.items !== undefined) itemsMap = data.items;
   if (data.gems !== undefined) gemsMap = data.gems;
   if (data.tree !== undefined) treeMap = data.tree;
   if (data.meta !== undefined) metaInfo = data.meta;
+  rebuildReverseMaps();
 }
 
 export function loadRepoeIndex(onLoaded?: () => void): Promise<void> {
@@ -83,6 +155,7 @@ export function loadRepoeIndex(onLoaded?: () => void): Promise<void> {
       if (itemsRes.ok) itemsMap = (await itemsRes.json()) as Record<string, ItemTuple>;
       if (gemsRes.ok) gemsMap = (await gemsRes.json()) as Record<string, GemTuple>;
       if (treeRes.ok) treeMap = (await treeRes.json()) as Record<string, TreeTuple>;
+      rebuildReverseMaps();
       onLoaded?.();
     } catch {
       // Offline ou ambiente de teste sem ./data/repoe/ — segue usando fallbacks SVG/dicionário local
@@ -93,15 +166,13 @@ export function loadRepoeIndex(onLoaded?: () => void): Promise<void> {
 
 export function repoeItemEntry(name?: string, base?: string, slotKey?: string): { pt: string; icon: string } | null {
   if (!itemsMap) return null;
-  const candidates = [
-    keyOf(name),
-    keyOf(base),
-    keyOf(slotKey)
-  ].filter(Boolean);
-  for (const k of candidates) {
-    const hit = itemsMap[k];
-    if (hit) return { pt: hit[0], icon: toArtUrl(hit[1]) };
-  }
+  // Prioridade: nome exato (único) -> base exata -> nome smart (frascos/patuás/joias mágicos) -> base smart -> slotKey exato
+  const exact = lookupItemExact(keyOf(name)) ?? lookupItemExact(keyOf(base));
+  if (exact) return { pt: exact[0], icon: toArtUrl(exact[1]) };
+
+  const smart = lookupItemSmart(name) ?? lookupItemSmart(base) ?? lookupItemExact(keyOf(slotKey));
+  if (smart) return { pt: smart[0], icon: toArtUrl(smart[1]) };
+
   return null;
 }
 
@@ -121,10 +192,11 @@ export function repoeGemMeta(name: string): RepoeGemInfo | null {
   const candidates = [
     keyOf(clean),
     keyOf(clean.replace(/\s+Support$/i, "")),
-    keyOf(clean.replace(/\s+(I|II|III|IV|V)$/i, ""))
+    keyOf(clean.replace(/\s+(I|II|III|IV|V)$/i, "")),
+    keyOf(clean.replace(/\s*\(Reforço\)$/i, ""))
   ];
   for (const k of candidates) {
-    const hit = gemsMap[k];
+    const hit = gemsMap[k] ?? ptGemsMap.get(k);
     if (hit) return { pt: hit[0], icon: toArtUrl(hit[1]), isSupport: hit[2] === 1 };
   }
   return null;

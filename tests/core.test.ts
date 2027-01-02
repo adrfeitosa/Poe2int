@@ -178,14 +178,18 @@ describe("repoe-fork/poe2 integration", () => {
     setRepoeDataForTest({
       items: {
         bramblejack: ["Espinhoral", "Art/2DItems/Armours/BodyArmours/Uniques/Bramblejack.webp"],
-        "prospero coin 1": ["Moeda de Prospero", "Art/2DItems/Jewels/ShadowProsperosCoin1.webp"]
+        "prospero coin 1": ["Moeda de Prospero", "Art/2DItems/Jewels/ShadowProsperosCoin1.webp"],
+        "ultimate life flask": ["Frasco de Vida Supremo", "Art/2DItems/Flasks/Basetypes/FlaskLife09.webp"],
+        "thawing charm": ["Patuá do Descongelamento", "Art/2DItems/Charms/Basetypes/ThawingCharm.webp"],
+        "blazon crest shield": ["Escudo-brasão Heráldico", "Art/2DItems/Offhand/Shields/Crest01.webp"]
       },
       gems: {
         spark: ["Centelha", "Art/2DItems/Gems/New/SparkSkillGem.webp", 0],
-        "close combat": ["Combate Próximo", "Art/2DItems/Gems/New/NewSupport/CloseCombatSupportGem.webp", 1]
+        "close combat": ["Combate Próximo", "Art/2DItems/Gems/New/NewSupport/CloseCombatSupportGem.webp", 1],
+        "cast on shock": ["Conjurar ao Eletrificar", "Art/2DItems/Gems/New/CastOnShockMetaSkillGem.webp", 0]
       },
       tree: {
-        "52": ["Zealot's Oath", "Juramento do Fanático", "k", "Art/2DArt/SkillIcons/passives/liferegentoenergyshield.dds"],
+        "52": ["Zealot's Oath", "Juramento do Fanático", "k", "Art/2DArt/SkillIcons/passives/liferegentoenergyshield.webp"],
         "30": ["Gathering Winds", "Ventos Reunidos", "n", "Art/2DArt/SkillIcons/passives/DeadEye/DeadeyeTailwind.webp", "Ranger1"],
         "100": ["Storm Surge", "Surto de Tempestade", "n", "Art/2DArt/SkillIcons/passives/storm.webp"],
         "200": ["Jewel Socket", "Engaste de Joia", "j", ""]
@@ -194,10 +198,16 @@ describe("repoe-fork/poe2 integration", () => {
 
     expect(translatePtText("Bramblejack")).toBe("Espinhoral");
     expect(repoeItemIcon("Bramblejack")).toBe("https://repoe-fork.github.io/poe2/Art/2DItems/Armours/BodyArmours/Uniques/Bramblejack.webp");
+    expect(repoeItemIcon("Espinhoral")).toContain("Bramblejack.webp");
+    expect(repoeItemIcon("Bubbling Ultimate Life Flask of Staunching")).toContain("FlaskLife09.webp");
+    expect(repoeItemIcon("Enduring Thawing Charm of the Alchemist")).toContain("ThawingCharm.webp");
+    expect(repoeItemIcon("My Rare Shield", "Superior Blazon Crest Shield")).toContain("Crest01.webp");
     expect(repoeItemIcon(undefined, undefined, "Prospero Coin 1")).toContain("ShadowProsperosCoin1.webp");
 
     expect(translateGemName("Close Combat II")).toBe("Combate Próximo");
     expect(repoeGemMeta("Spark")?.icon).toContain("SparkSkillGem.webp");
+    expect(repoeGemMeta("Centelha")?.icon).toContain("SparkSkillGem.webp");
+    expect(repoeGemMeta("Cast on Shock")?.icon).toContain("CastOnShockMetaSkillGem.webp");
 
     const breakdown = resolveRepoeTreeIds(["52", "30", "100", "200"]);
     expect(breakdown.keystones.map(k => k.pt)).toEqual(["Juramento do Fanático"]);
@@ -205,6 +215,6 @@ describe("repoe-fork/poe2 integration", () => {
     expect(breakdown.notables.map(n => n.pt)).toEqual(["Surto de Tempestade"]);
     expect(breakdown.jewelSockets).toBe(1);
 
-    setRepoeDataForTest({ items: null as unknown as Record<string, [string, string]>, gems: null as unknown as Record<string, [string, string, 0 | 1]>, tree: null as unknown as Record<string, [string, string, "k" | "n" | "j" | "a" | "s"]> });
+    setRepoeDataForTest({ items: null, gems: null, tree: null });
   });
 });

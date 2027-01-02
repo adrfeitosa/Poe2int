@@ -21,11 +21,12 @@ async function fetchJson(path) {
 
 const KEEP_ITEM_CLASSES = new Set([
   "Amulet", "Ring", "Belt", "Body Armour", "Helmet", "Gloves", "Boots",
-  "Shield", "Buckler", "Focus", "Quiver", "Life Flask", "Mana Flask", "Flask",
-  "Charm", "Jewel", "AbyssJewel", "AssassinCoin", "SoulCore",
+  "Shield", "Buckler", "CrestShield", "TowerShield", "Targe", "Focus", "Quiver",
+  "LifeFlask", "ManaFlask", "UtilityFlask", "Flask", "Charm",
+  "Jewel", "AbyssJewel", "AssassinCoin", "SoulCore", "Relic", "SanctumSpecialRelic",
   "Bow", "Crossbow", "Claw", "Dagger", "Flail", "One Hand Axe", "One Hand Mace",
   "One Hand Sword", "Sceptre", "Spear", "Staff", "Two Hand Axe", "Two Hand Mace",
-  "Two Hand Sword", "Wand", "Quarterstaff", "Warstaff"
+  "Two Hand Sword", "Wand", "Quarterstaff", "Warstaff", "Talisman", "TrapTool", "FishingRod"
 ]);
 
 async function main() {
@@ -47,7 +48,7 @@ async function main() {
     fetchJson("Portuguese/passive_skill_trees/Default.json")
   ]);
 
-  // 1) Itens (Únicos + Bases de equipamento / Moedas de Prospero / Runas / Joias)
+  // 1) Itens (Únicos + Bases de equipamento / Frascos / Patuás / Moedas de Prospero / Runas / Joias)
   // Formato: { [enLower]: [ptName, webpPath] }
   const items = {};
   for (const [id, u] of Object.entries(uniquesEn)) {
@@ -55,7 +56,9 @@ async function main() {
     const pt = uniquesPt[id]?.name || u.name;
     const icon = toWebp(u.visual_identity?.dds_file);
     const k = keyOf(u.name);
-    if (!items[k] || (!items[k][1] && icon)) {
+    if (!items[k] || (!u.is_alternate_art && !items[k][1] && icon)) {
+      items[k] = [pt, icon];
+    } else if (!u.is_alternate_art && icon && items[k][1] !== icon && uniquesPt[id]?.is_alternate_art === false) {
       items[k] = [pt, icon];
     }
   }
@@ -65,7 +68,7 @@ async function main() {
     const pt = basePt[id]?.name || b.name;
     const icon = toWebp(b.visual_identity?.dds_file);
     const k = keyOf(b.name);
-    if (!items[k]) items[k] = [pt, icon];
+    if (!items[k] || (!items[k][1] && icon)) items[k] = [pt, icon];
     // Alias para Prospero Coin 1/2
     if (b.item_class === "AssassinCoin") {
       if (id.endsWith("AssassinCoin1")) items["prospero coin 1"] = [pt, icon];
@@ -73,13 +76,13 @@ async function main() {
     }
   }
 
-  // 2) Gemas Ativas e Reforços (Support Skill Gems)
+  // 2) Gemas Ativas, Meta Skills e Reforços (Support Skill Gems)
   // Formato: { [enLower]: [ptName, webpPath, 0|1 (isSupport)] }
   const gems = {};
   for (const [id, b] of Object.entries(baseEn)) {
     if (!b || !b.name || b.release_state === "unreleased") continue;
     const cls = String(b.item_class || "");
-    if (cls !== "Active Skill Gem" && cls !== "Support Skill Gem") continue;
+    if (cls !== "Active Skill Gem" && cls !== "Support Skill Gem" && cls !== "Meta Skill Gem") continue;
     const isSup = cls === "Support Skill Gem" ? 1 : 0;
     const pt = basePt[id]?.name || b.name;
     const icon = toWebp(b.visual_identity?.dds_file);

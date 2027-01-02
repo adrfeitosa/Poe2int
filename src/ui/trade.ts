@@ -1,6 +1,8 @@
-import { tr } from "../data/i18n";
+import { translatePtText, tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
+import { SLOTS } from "../data/slots";
 import { analyzeWeakSlots, buildTradeUrl, comparePastedItem, looksLikePastedItem, ORIO_BUDGETS } from "../services/orio";
+import { repoeItemIcon } from "../services/repoe";
 import { store } from "../services/store";
 import type { BudgetTier, OrioReply } from "../types";
 import { byId, esc } from "./dom";
@@ -16,6 +18,7 @@ export function renderTrade(ui: TradeUiState, onChange: () => void): void {
   if (!host) return;
 
   const lang = store.state.lang;
+  const isPt = lang === "pt" && store.state.translateItems;
   const rec = store.active();
   const c = rec.char;
   const pen = Number(rec.profile.resPenalty || 0);
@@ -61,17 +64,25 @@ export function renderTrade(ui: TradeUiState, onChange: () => void): void {
 
       <h3>Slots com maior ganho custo-benefício (Orio)</h3>
       <div class="trade-slots-grid">
-        ${weak.map(w => `
-          <div class="trade-slot-card">
-            <div class="ts-top">
-              <strong>${esc(w.slot)}</strong>
-              <span class="badge ${w.score < 80 ? "warn" : ""}">Score ${w.score}</span>
-            </div>
-            <small class="mut">${esc(w.item?.n ?? "Slot vazio")}${w.issues.length ? ` · ${esc(w.issues.join(", "))}` : ""}</small>
-            <div class="row" style="gap:5px;margin-top:6px">
-              <a class="ai-trade-btn" href="${esc(buildTradeUrl(w.slot, rec.profile.league, ui.budget))}" target="_blank" rel="noopener">🛒 Buscar (${bud.maxEx ? `≤${bud.maxEx} Ex` : "Endgame"})</a>
-            </div>
-          </div>`).join("")}
+        ${weak.map(w => {
+          const fallbackIco = SLOTS[w.slot]?.icon ?? "ring";
+          const imgUrl = w.item?.iconUrl || repoeItemIcon(w.item?.n, w.item?.b, w.slot);
+          const itemLabel = w.item ? (isPt ? translatePtText(w.item.n) : w.item.n) : "Slot vazio";
+          return `
+            <div class="trade-slot-card">
+              <div class="ts-top">
+                <strong>${esc(w.slot)}</strong>
+                <span class="badge ${w.score < 80 ? "warn" : ""}">Score ${w.score}</span>
+              </div>
+              <div class="ts-item-row">
+                <span class="ts-ico">${imgUrl ? `<img src="${esc(imgUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-trade-fb="${esc(fallbackIco)}">` : uiIc(fallbackIco)}</span>
+                <small class="mut">${esc(itemLabel)}${w.issues.length ? ` · ${esc(w.issues.join(", "))}` : ""}</small>
+              </div>
+              <div class="row" style="gap:5px;margin-top:6px">
+                <a class="ai-trade-btn" href="${esc(buildTradeUrl(w.slot, rec.profile.league, ui.budget))}" target="_blank" rel="noopener">🛒 Buscar (${bud.maxEx ? `≤${bud.maxEx} Ex` : "Endgame"})</a>
+              </div>
+            </div>`;
+        }).join("")}
       </div>
 
       <h3>Buscas rápidas (${esc(bud.label)})</h3>
@@ -102,6 +113,14 @@ export function renderTrade(ui: TradeUiState, onChange: () => void): void {
     </div>
     <p class="opt-hint" style="text-align:left;margin-top:8px">${uiIc("star")} Dica do Orio: no Trade2 use <b>Weighted Sum</b> (Fogo/Gelo/Raio peso 1, All Res peso 3) para achar upgrades até 50% mais baratos.</p>
   `;
+
+  host.querySelectorAll<HTMLImageElement>("img[data-trade-fb]").forEach(img => {
+    img.addEventListener("error", () => {
+      const wrap = document.createElement("span");
+      wrap.innerHTML = uiIc(img.dataset.tradeFb || "ring");
+      img.replaceWith(wrap.firstElementChild ?? wrap);
+    }, { once: true });
+  });
 
   byId<HTMLSelectElement>("trade-budget")?.addEventListener("change", e => {
     ui.budget = (e.target as HTMLSelectElement).value as BudgetTier;

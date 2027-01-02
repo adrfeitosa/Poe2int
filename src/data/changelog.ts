@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.3.0";
-export const APP_SW_CACHE = "exilio-v4.3";
+export const APP_VERSION = "v4.3.1";
+export const APP_SW_CACHE = "exilio-v4.3.1";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,18 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.3.0",
+    ver: "v4.3.1",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Corrigidos ícones ausentes em repoe-fork/poe2: incluídos Frascos (LifeFlask/ManaFlask), Patuás (UtilityFlask), Escudos (Crest/Tower/Targe), Talismãs, Relíquias e Meta Skill Gems (+241 itens e +56 gemas).",
+      "Busca inteligente para itens mágicos/raros com prefixos e sufixos (ex.: frascos, patuás e bases 'Superior') e índice reverso PT-BR.",
+      "Miniaturas .webp também adicionadas ao painel de detalhes das Moedas de Prospero e aos cards da aba Trade."
+    ]
+  },
+  {
+    ver: "v4.3.0",
+    date: "02/01/2027",
     items: [
       "Integração estática leve com repoe-fork/poe2 (MIT, PoE2 1.0.1.2.3): índice compacto local (~165 KB gzip) com 2.477 itens, 1.465 gemas e 5.169 nós da árvore.",
       "Ícones .webp reais sob demanda em Equipamentos (incluindo únicos, bases, joias e Moedas de Prospero), Gemas Ativas e Reforços, e nós da Árvore.",

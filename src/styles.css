@@ -547,5 +547,9 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
 .sup-chip img.sup-ico{width:15px;height:15px;border-radius:3px;object-fit:contain;margin-right:2px;flex:none}
 .buff-chip img.node-ico{width:14px;height:14px;border-radius:3px;object-fit:contain;vertical-align:middle;margin-right:3px}
 .asc-ico img{width:84%;height:84%;object-fit:contain;border-radius:5px}
+.ts-item-row{display:flex;align-items:center;gap:7px;margin-top:4px}
+.ts-ico{width:30px;height:30px;flex:none;border-radius:7px;display:grid;place-items:center;background:#121926;border:1px solid #30394f;overflow:hidden}
+.ts-ico img{width:86%;height:86%;object-fit:contain}
+.ts-ico .ui-ico{width:16px;height:16px}
 
 .sys-footer{margin-top:16px;padding:10px 4px 4px;text-align:center;font-size:.78rem;color:var(--mut);border-top:1px solid #ffffff0d}
