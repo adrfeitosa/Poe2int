@@ -1,0 +1,207 @@
+export type Lang = "pt" | "en";
+export type Rarity = "UNIQUE" | "RARE" | "MAGIC" | "NORMAL";
+export type ViewId = "" | "char" | "gems" | "tree" | "buy" | "sys";
+export type CharTabId = "attrs" | "campaign";
+export type SysTabId = "options" | "connections" | "data" | "account";
+export type QuestFilter = "all" | "pending" | "choices";
+export type BudgetTier = "budget" | "mid" | "endgame";
+
+export interface ItemData {
+  r: Rarity;
+  n: string;
+  b: string;
+  m: string[];
+  iconUrl?: string;
+}
+
+export interface PurchaseHint {
+  icon: string;
+  text: string;
+  priority: "high" | "normal";
+  slot: string;
+}
+
+export interface AscNode {
+  id: string;
+  icon: string;
+  name: string;
+  effects: string[];
+}
+
+export interface HistoryEntry {
+  nivel: number | null;
+  vida: number | null;
+  data: string;
+}
+
+export interface QuestOption {
+  id: string;
+  label: string;
+  en: string;
+}
+
+export type QuestCategory = "res" | "spirit" | "points" | "life" | "mana" | "charm" | "choice" | "attr";
+
+export interface QuestRewardDef {
+  id: string;
+  act: number;
+  cat: QuestCategory;
+  resKey?: "fogo" | "gelo" | "raio" | "all";
+  val?: number;
+  choice?: boolean;
+  name: string;
+  nameEn: string;
+  loc: string;
+  eff: string;
+  options?: QuestOption[];
+}
+
+export interface QuestRewardState extends QuestRewardDef {
+  done: boolean;
+  selectedOption: string | null;
+}
+
+export interface CharacterStats {
+  nivel: number | null;
+  classe: string;
+  baseClasse?: string;
+  ascPoints: number | null;
+  liga: string;
+  vida: number | null;
+  mana: number | null;
+  escudo: number | null;
+  evasao: number | null;
+  armadura: number | null;
+  forca: number | null;
+  destreza: number | null;
+  intel: number | null;
+  espirito: number | null;
+  fogo: number | null;
+  gelo: number | null;
+  raio: number | null;
+  caos: number | null;
+  passivas: number | null;
+  itens: Record<string, ItemData>;
+  joias: ItemData[];
+  gemas: string[][];
+  compras: PurchaseHint[];
+  data: string;
+  quando: number;
+  notas: string;
+  hasData: boolean;
+}
+
+export interface CharacterProfile {
+  name: string;
+  ninjaUrl: string;
+  league: string;
+  resPenalty: number;
+}
+
+export interface ProfileRecord {
+  id: string;
+  profile: CharacterProfile;
+  char: CharacterStats;
+  asc: AscNode[];
+  quests: QuestRewardState[];
+  hist: HistoryEntry[];
+}
+
+export interface ConnectionSource {
+  id: string;
+  name: string;
+  kind: string;
+  url: string;
+  enabled: boolean;
+  status: string;
+}
+
+export interface HeroModules {
+  defenses: boolean;
+  resists: boolean;
+  attrs: boolean;
+  campaign: boolean;
+}
+
+export interface Poe2DbConfig {
+  autoImages: boolean;
+  proxy: string;
+  imgCache: Record<string, string>;
+}
+
+export interface GoogleUser {
+  name: string;
+  email: string;
+  picture: string;
+}
+
+export interface SavedPoint {
+  n: string;
+  profiles: ProfileRecord[];
+}
+
+export interface AppState {
+  version: number;
+  profiles: ProfileRecord[];
+  activeProfileId: string;
+  undo: ProfileRecord[][];
+  redo: ProfileRecord[][];
+  points: SavedPoint[];
+  lite: boolean;
+  lang: Lang;
+  questFilter: QuestFilter;
+  showNav: boolean;
+  translateItems: boolean;
+  heroModules: HeroModules;
+  poe2db: Poe2DbConfig;
+  googleUser: GoogleUser | null;
+  connections: ConnectionSource[];
+  updatedAt: number;
+}
+
+export interface ActionLink {
+  label: string;
+  url: string;
+}
+
+export interface OrioReply {
+  text: string;
+  links?: ActionLink[];
+  tag?: "audit" | "trade" | "res" | "buffs" | "gems" | "compare" | "gemini";
+  verdict?: "up" | "even" | "down";
+}
+
+export interface OrioMessage {
+  role: "user" | "orio";
+  text: string;
+  links?: ActionLink[];
+  verdict?: "up" | "even" | "down";
+  at: number;
+}
+
+export interface CampaignActSummary {
+  act: number;
+  done: number;
+  total: number;
+  pct: number;
+  items: QuestRewardState[];
+}
+
+export interface CampaignSummary {
+  totalDone: number;
+  total: number;
+  pct: number;
+  byAct: Record<number, CampaignActSummary>;
+  spirit: number;
+  points: number;
+  lifeFlat: number;
+  lifePct: number;
+  manaPct: number;
+  fire: number;
+  cold: number;
+  light: number;
+  charmSlot: number;
+  str: number;
+  dex: number;
+  intel: number;
+}

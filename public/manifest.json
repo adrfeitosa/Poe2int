@@ -1,0 +1,19 @@
+{
+  "name": "Exílio — Path of Exile 2",
+  "short_name": "Exílio",
+  "description": "Companion PWA para Path of Exile 2: HUD modular, equipamentos, gemas, campanha 1–6 em %, poe2db, trade inteligente e IA Orio.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#080a0f",
+  "theme_color": "#080a0f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

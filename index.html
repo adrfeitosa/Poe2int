@@ -1,357 +1,68 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0c12">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Exílio Companion">
-<title>Exílio Companion</title>
-<meta name="description" content="App instalável (PWA) para Path of Exile 2: ficha dinâmica PoB e JSON, atributos, campanha 1-6 em %, imagens poe2db, trade inteligente e assistente IA Oráculo.">
-<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Exílio">
+  <title>Exílio — PoE2 Companion</title>
+  <meta name="description" content="Exílio: app PWA profissional para Path of Exile 2 com HUD modular, equipamentos, gemas, campanha 1–6 em %, poe2db, trade inteligente e IA Orio.">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@600;700&family=Alegreya+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Exílio Companion</h1>
-    <button type="button" id="flag-btn" aria-label="Alternar idioma" title="Português / English">🇧🇷</button>
-    <button type="button" id="led"><i></i><span></span></button>
-    <div class="menu-wrap">
-      <button type="button" id="cfg" aria-label="Menu" aria-expanded="false">⋮</button>
-      <div id="menu-pop" role="menu" hidden>
-        <button type="button" role="menuitem" data-m="char">⚔️ Personagem</button>
-        <button type="button" role="menuitem" data-m="campaign">🏆 Campanha &amp; Buffs</button>
-        <div class="sep"></div>
-        <button type="button" role="menuitem" data-m="connections">🔌 Conexões &amp; DBs</button>
-        <button type="button" role="menuitem" data-m="account">☁️ Conta Google</button>
-        <button type="button" role="menuitem" data-m="options">⚙️ Opções</button>
-        <div class="sep"></div>
-        <button type="button" role="menuitem" data-m="exit" class="danger">↩️ Voltar ao HUD</button>
+  <div id="app" class="wrap">
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icon.svg" alt="" class="brand-logo" width="28" height="28">
+        <h1>Exílio</h1>
       </div>
-    </div>
-  </header>
-
-  <nav id="nav" hidden></nav>
-
-  <main id="home">
-    <section id="hero" class="hero-card"></section>
-    <section id="gear">
-      <div class="sec-head-row">
-        <h2 id="h-gear">Equipamentos</h2>
-        <button type="button" id="btn-fetch-gear-imgs" class="btn-chip" title="Buscar imagens no poe2db.tw">🖼️ Fotos</button>
-      </div>
-      <div class="sw" id="sw"></div>
-      <div id="eq"></div>
-      <div id="det" aria-live="polite"></div>
-    </section>
-    <section id="buy"></section>
-    <section id="gems"></section>
-  </main>
-
-  <div id="p-char" hidden></div>
-  <div id="p-tree" hidden></div>
-
-  <div id="p-sys" hidden>
-    <div class="subpage-head">
-      <button type="button" class="btn-back" data-go-home aria-label="Voltar ao HUD">← HUD</button>
-      <h2>⚙️ Opções</h2>
-    </div>
-
-    <div class="opt-tabs" id="sys-tabs" role="tablist" aria-label="Categorias de opções">
-      <button type="button" role="tab" data-stab="options" aria-pressed="true" aria-selected="true"><span>⚙️</span><span>Opções</span></button>
-      <button type="button" role="tab" data-stab="connections" aria-pressed="false" aria-selected="false"><span>🔌</span><span>Conexões</span></button>
-      <button type="button" role="tab" data-stab="data" aria-pressed="false" aria-selected="false"><span>💾</span><span>Dados</span></button>
-      <button type="button" role="tab" data-stab="profile" aria-pressed="false" aria-selected="false"><span>☁️</span><span>Conta</span></button>
-    </div>
-
-    <div id="stab-options" role="tabpanel">
-      <div class="opt-group-title">Preferências</div>
-      <div class="opt-group">
-        <div class="opt-item">
-          <div><strong>Idioma</strong><small>Interface PT-BR ou EN</small></div>
-          <div class="opt-lang-seg">
-            <button type="button" id="lang-pt">🇧🇷 PT</button>
-            <button type="button" id="lang-en">🇺🇸 EN</button>
-          </div>
-        </div>
-        <div class="opt-item">
-          <div><strong>Modo Gráfico (HUD)</strong><small>Gradientes e brilho nos slots</small></div>
-          <button type="button" class="sw-toggle" id="sw-gfx" role="switch" aria-checked="true" aria-label="Modo Gráfico"></button>
-        </div>
-        <div class="opt-item">
-          <div><strong>Botão flutuante de páginas</strong><small>Mostrar/ocultar menu no canto inferior esquerdo</small></div>
-          <button type="button" class="sw-toggle" id="sw-nav" role="switch" aria-checked="true" aria-label="Botão flutuante de páginas"></button>
-        </div>
-        <div class="opt-item">
-          <div><strong>Traduzir itens (PT-BR)</strong><small>Converte termos básicos de PoE2</small></div>
-          <button type="button" class="sw-toggle" id="sw-pt" role="switch" aria-checked="true" aria-label="Traduzir itens"></button>
+      <div class="header-actions">
+        <button type="button" id="flag-btn" class="icon-btn" aria-label="Alternar idioma" title="PT / EN">🇧🇷</button>
+        <button type="button" id="led" class="sync-pill"><i></i><span></span></button>
+        <div class="menu-wrap">
+          <button type="button" id="cfg" class="icon-btn" aria-label="Menu" aria-expanded="false">⋮</button>
+          <div id="menu-pop" role="menu" hidden></div>
         </div>
       </div>
+    </header>
 
-      <div class="opt-group-title">App &amp; Atualização</div>
-      <div class="opt-group">
-        <div class="opt-item">
-          <div><strong>Atualizações do app</strong><small id="upd-status">Cache ativo · v3.18.0</small></div>
-          <div class="row" style="gap:6px;flex:none">
-            <button type="button" id="btn-check-upd" class="btn-sm">Verificar</button>
-            <button type="button" id="btn-force-upd" class="btn-sm" title="Limpar cache e recarregar">Recarregar</button>
-          </div>
-        </div>
-        <div class="opt-item">
-          <div><strong>Instalar como App (PWA)</strong><small>Android: ⋮ → Tela inicial · iOS: Compartilhar</small></div>
-          <button type="button" id="btn-install" class="btn-sm" hidden>Instalar</button>
-        </div>
-      </div>
-      <p id="inst-msg" class="msg" role="status"></p>
+    <nav id="nav" aria-label="Navegação principal" hidden></nav>
 
-      <details class="opt-acc" open>
-        <summary>📜 Log de atualizações <span class="badge gold" id="upd-ver-badge">v3.18.0</span></summary>
-        <div class="opt-acc-body">
-          <div id="changelog-list" class="changelog-list"></div>
-          <div class="upd-log-head">
-            <small class="mut">Registro local de verificações</small>
-            <button type="button" id="btn-clear-upd-log" class="btn-xs">Limpar log</button>
-          </div>
-          <div id="upd-event-log" class="upd-event-log"></div>
-        </div>
-      </details>
+    <main id="home">
+      <section id="hero" class="hero-card"></section>
+      <section id="gear"></section>
+      <section id="buy"></section>
+      <section id="gems"></section>
+    </main>
 
-      <div class="opt-group-title">Atalhos do Personagem</div>
-      <div class="opt-group">
-        <button type="button" class="opt-link-row" data-open-view="char" data-open-ctab="attrs">
-          <span><strong>⚔️ Personagem &amp; Atributos</strong><small>Defesas, resistências, atributos e ascendência</small></span>
-          <span class="chev" aria-hidden="true">›</span>
-        </button>
-        <button type="button" class="opt-link-row" data-open-view="char" data-open-ctab="campaign">
-          <span><strong>🏆 Campanha &amp; Buffs (%)</strong><small>Atos 1–6, pós-campanha, escolhas e bônus</small></span>
-          <span class="chev" aria-hidden="true">›</span>
-        </button>
-      </div>
-
-      <footer class="sys-footer">
-        <b>Exílio Companion v3.18.0</b> · 02/01/2027 · IA: Oráculo · PWA offline
-      </footer>
-    </div>
-
-    <div id="stab-connections" role="tabpanel" hidden>
-      <div class="opt-group-title">Fontes Conectadas &amp; DBs</div>
-      <div class="hub-grid" id="conn-hub"></div>
-      <div class="row" style="margin-bottom:8px">
-        <button type="button" id="btn-sync-all">Sincronizar ativas</button>
-        <button type="button" id="btn-add-db">+ Adicionar DB</button>
-      </div>
-      <p id="cst" class="msg" role="status"></p>
-
-      <div class="opt-group-title">poe2db.net / Imagens dos Itens</div>
-      <div class="opt-group" style="padding:12px">
-        <div class="opt-item" style="padding-top:0">
-          <div>
-            <strong>Buscar fotos automaticamente</strong>
-            <small id="poe2db-status">Tenta carregar ícones reais via poe2db.tw / CDN</small>
-          </div>
-          <button type="button" class="sw-toggle" id="sw-poe2db-img" role="switch" aria-checked="true" aria-label="Buscar fotos automaticamente"></button>
-        </div>
-        <div class="row" style="margin-top:6px">
-          <button type="button" id="btn-poe2db-fetch" class="btn-sm">🔄 Buscar imagens agora</button>
-          <button type="button" id="btn-poe2db-clear" class="btn-sm">Limpar cache</button>
-          <a id="poe2db-open-link" class="btn-sm btn-link" href="https://poe2db.tw/br/" target="_blank" rel="noopener">Abrir poe2db</a>
-        </div>
-        <details class="opt-sub-acc">
-          <summary>⚙️ Proxy CORS opcional (avançado)</summary>
-          <div class="field" style="margin-top:6px">
-            <label for="poe2db-proxy">URL de proxy CORS para consulta de HTML/JSON</label>
-            <input id="poe2db-proxy" placeholder="Ex.: https://meu-worker.workers.dev/?url=">
-            <small class="mut">Necessário apenas para ler páginas HTML do poe2db/poe.ninja direto no navegador. Fotos via &lt;img&gt; tentam carregar sem proxy.</small>
-          </div>
-          <div class="row" style="margin-top:6px">
-            <button type="button" id="btn-save-proxy" class="btn-sm">Salvar proxy</button>
-          </div>
-        </details>
-        <p id="poe2db-msg" class="msg" role="status"></p>
-      </div>
-
-      <details class="opt-acc">
-        <summary>🔧 Gerenciar seletores das fontes</summary>
-        <div class="opt-acc-body" style="padding-top:8px">
-          <div id="conn-list"></div>
-        </div>
-      </details>
-
-      <div class="opt-group-title">Importação Externa (poe.ninja / PoB)</div>
-      <details class="opt-acc" open>
-        <summary id="h-sync">📋 Sincronizar código PoB</summary>
-        <div class="opt-acc-body">
-          <p class="mut" style="margin:8px 0 4px;font-size:.86rem">Cole o código do PoB copiado do poe.ninja para atualizar conta, atributos, itens, gemas e árvore.</p>
-          <p style="margin:4px 0 8px"><a id="ninja-link" href="https://poe.ninja/pt-br/poe2/" target="_blank" rel="noopener">Abrir o poe.ninja</a></p>
-          <input id="pob" autocomplete="off" placeholder="Cole o código do PoB aqui" style="width:100%">
-          <div class="row" style="margin-top:8px">
-            <button type="button" id="btn-parse-pob">Ler código PoB</button>
-            <button type="button" id="btn-clear-pob">Limpar</button>
-          </div>
-          <p id="fst" class="msg" role="status"></p>
-        </div>
-      </details>
-
-      <details class="opt-acc">
-        <summary>🏆 Importar recompensas do poe.ninja (PT/EN)</summary>
-        <div class="opt-acc-body">
-          <p class="mut" style="margin:8px 0 4px;font-size:.86rem">Cole o texto da seção "Recompensas de missão / Quest rewards" do poe.ninja para marcar os bônus concluídos automaticamente.</p>
-          <textarea id="ninja-text" rows="3" style="width:100%;margin-top:4px" placeholder="Ex.: Relíquia do Clã do Sol, Head of the Winter Wolf, Tônico Venenoso do Véu..."></textarea>
-          <div class="row" style="margin-top:8px">
-            <button type="button" id="btn-parse-ninja">Reconhecer bônus</button>
-          </div>
-          <p id="nst" class="msg" role="status"></p>
-        </div>
-      </details>
-
-      <p class="opt-hint">Arquivos <b>.JSON</b> de backup ou personagem ficam centralizados na aba <button type="button" class="inline-link" data-jump-tab="data">💾 Dados</button>.</p>
-    </div>
-
-    <div id="stab-data" role="tabpanel" hidden>
-      <div class="opt-group-title">Backup &amp; Arquivo .JSON</div>
-      <div class="opt-group">
-        <div class="opt-item">
-          <div><strong>Backup local (.JSON)</strong><small id="sync">Salvando offline neste aparelho</small></div>
-          <div class="row" style="gap:6px">
-            <button type="button" id="btn-export" class="btn-sm">Exportar</button>
-            <button type="button" id="btn-import" class="btn-sm">Importar</button>
-            <input id="import-file" type="file" accept=".json,application/json" hidden>
-          </div>
-        </div>
-      </div>
-      <div class="dropzone" id="json-drop">
-        <strong>Toque para escolher arquivo .JSON</strong><br>
-        <small class="mut">Aceita backup do Exílio Companion ou export de personagem</small>
-      </div>
-      <input id="quick-json-file" type="file" accept=".json,application/json" hidden>
-      <p id="bkp-msg" class="msg" role="status"></p>
-
-      <div class="opt-group-title">Histórico &amp; Pontos Salvos</div>
-      <div class="opt-group" style="padding:12px">
-        <div class="row">
-          <button type="button" id="undo">Voltar</button>
-          <button type="button" id="redo">Avançar</button>
-          <button type="button" id="save">Criar ponto</button>
-        </div>
-        <div id="points" style="margin-top:8px"></div>
-      </div>
-
-      <div class="opt-group-title">Google Drive (Sync na nuvem)</div>
-      <div class="opt-group" style="padding:12px">
-        <p class="mut" style="margin:0 0 8px;font-size:.86rem">
-          Sincroniza todos os seus perfis e backups diretamente na pasta privada do app no seu Google Drive (<code>appDataFolder</code>).
-        </p>
-        <div class="row">
-          <button type="button" id="btn-drive-save" disabled>Salvar no Drive</button>
-          <button type="button" id="btn-drive-load" disabled>Carregar do Drive</button>
-        </div>
-        <p id="drive-msg" class="msg" role="status">Conecte sua conta Google na aba Conta para habilitar.</p>
-      </div>
-    </div>
-
-    <div id="stab-profile" role="tabpanel" hidden>
-      <div class="opt-group-title">Conta Google</div>
-      <div class="opt-group" style="padding:12px">
-        <div class="g-account-card">
-          <div class="g-avatar" id="g-avatar" aria-hidden="true">G</div>
-          <div class="g-meta">
-            <strong id="g-user-lbl">Não conectado</strong>
-            <small id="g-user-sub">Conecte para sincronizar seus dados no Google Drive</small>
-          </div>
-          <button type="button" id="btn-google-login" class="btn-sm">Conectar</button>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button type="button" id="btn-google-logout" class="btn-sm danger-outline" hidden>Desconectar</button>
-        </div>
-        <div class="field" style="margin-top:10px">
-          <label for="g-client-id">Google OAuth2 Client ID</label>
-          <input id="g-client-id" placeholder="xxxxx.apps.googleusercontent.com" autocomplete="off">
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button type="button" id="btn-google-save-id" class="btn-sm">Salvar Client ID</button>
-        </div>
-        <p id="g-msg" class="msg" role="status"></p>
-      </div>
-
-      <div class="opt-group-title">Configuração &amp; Privacidade</div>
-      <div class="opt-group">
-        <details class="opt-acc" style="margin:0;border:0;background:transparent">
-          <summary>📘 Como conectar o Google OAuth2 (1 min)</summary>
-          <div class="opt-acc-body">
-            <ol class="mut" style="margin:6px 0 8px;padding-left:18px;font-size:.84rem;line-height:1.45">
-              <li>Acesse o <b>Google Cloud Console</b> → APIs e Serviços → Credenciais.</li>
-              <li>Ative a <b>Google Drive API</b>.</li>
-              <li>Crie um <b>ID do cliente OAuth</b> (Aplicativo da Web).</li>
-              <li>Em <i>Origens JavaScript autorizadas</i>, adicione:<br><code id="g-origin-hint" class="code-pill"></code></li>
-              <li>Cole o Client ID acima e toque em <b>Conectar</b>.</li>
-            </ol>
-            <p class="mut" style="margin:0;font-size:.8rem">Escopos usados: <code>openid profile email</code> + <code>drive.appdata</code> (só lê/grava o arquivo do próprio app, nunca seus outros arquivos do Drive).</p>
-          </div>
-        </details>
-      </div>
-      <p class="opt-hint">Dados do personagem, nome, link do poe.ninja e penalidade de resistências agora ficam em <button type="button" class="inline-link" data-open-view="char" data-open-ctab="attrs">⚔️ Personagem</button>.</p>
-    </div>
+    <div id="p-char" hidden></div>
+    <div id="p-tree" hidden></div>
+    <div id="p-sys" hidden></div>
   </div>
-</div>
 
-<button type="button" id="nav-fab" aria-label="Abrir páginas" aria-expanded="false" title="Páginas">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-</button>
+  <button type="button" id="nav-fab" aria-label="Abrir navegação" aria-expanded="false" title="Páginas">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+  </button>
 
-<button type="button" id="ai-fab" aria-label="Abrir Oráculo" title="Oráculo — Assistente IA PoE2">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.5 9 21 11.5 14.5 14 12 20.5 9.5 14 3 11.5 9.5 9Z"/><circle cx="12" cy="11.5" r="2.2"/></svg>
-</button>
+  <button type="button" id="orio-fab" aria-label="Abrir Orio" title="Orio — Inteligência PoE2">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4Z"/>
+      <circle cx="12" cy="12" r="2.2"/>
+    </svg>
+  </button>
 
-<div id="ai-modal" role="dialog" aria-label="Oráculo — Assistente IA de Build & Trade" hidden>
-  <div class="ai-head">
-    <div>
-      <b>✦ Oráculo</b>
-      <small id="ai-mode-lbl" class="ai-sub">Motor especialista local</small>
-    </div>
-    <div class="row" style="gap:4px">
-      <button type="button" id="ai-mode-btn" class="btn-xs">Gemini IA</button>
-      <button type="button" id="ai-close-btn" class="btn-xs" aria-label="Fechar Oráculo">✕</button>
-    </div>
-  </div>
-  <div class="ai-toolbar">
-    <select id="ai-budget" aria-label="Orçamento de trade">
-      <option value="budget">Econômico (1–15 Exalted)</option>
-      <option value="mid">Custo-benefício (15–60 Exalted)</option>
-      <option value="endgame">Endgame (60+ Exalted)</option>
-    </select>
-    <select id="ai-slot" aria-label="Slot para trade">
-      <option value="auto">Slot mais fraco (auto)</option>
-      <option value="Boots">Botas</option>
-      <option value="Ring">Anel</option>
-      <option value="Belt">Cinto</option>
-      <option value="Amulet">Amuleto</option>
-      <option value="Helmet">Capacete</option>
-      <option value="Body Armour">Peitoral</option>
-      <option value="Gloves">Luvas</option>
-      <option value="Weapon">Arma</option>
-    </select>
-  </div>
-  <div class="ai-actions">
-    <button type="button" data-ai-preset="char">🩺 Diagnóstico</button>
-    <button type="button" data-ai-preset="trade">🛒 Upgrades baratos</button>
-    <button type="button" data-ai-preset="res">🛡️ Fechar res.</button>
-    <button type="button" data-ai-preset="buffs">🏆 Buffs pendentes</button>
-    <button type="button" data-ai-preset="gems">💎 Gemas</button>
-  </div>
-  <div class="ai-key-row" id="ai-key-wrap" hidden>
-    <input id="ai-key" type="password" autocomplete="off" placeholder="Chave Gemini API (só nesta sessão)">
-    <button type="button" id="ai-key-save" class="btn-xs">Usar</button>
-  </div>
-  <div class="ai-log" id="ai-log" aria-live="polite"></div>
-  <div class="ai-send-row">
-    <textarea id="ai-input" rows="1" placeholder="Pergunte ou cole um item do jogo para comparar..."></textarea>
-    <button type="button" id="ai-send">Enviar</button>
-  </div>
-</div>
+  <div id="orio-modal" role="dialog" aria-modal="false" aria-label="Orio — Assistente IA PoE2" hidden></div>
+  <div id="modal-root" hidden></div>
+  <div id="toast-root" aria-live="polite"></div>
 
-<script src="./app.js" defer></script>
+  <script type="module" src="./src/main.ts"></script>
 </body>
 </html>
