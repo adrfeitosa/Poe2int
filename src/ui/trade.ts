@@ -34,7 +34,7 @@ export function renderTrade(ui: TradeUiState, onChange: () => void): void {
   const rec = store.active();
   const c = rec.char;
   const rates = store.state.economy;
-  const pen = Number(rec.profile.resPenalty || 0);
+  const pen = c.resIncludesPenalty ? 0 : Number(rec.profile.resPenalty || 0);
   const eff = (v: number | null) => (v !== null ? v + pen : null);
   const rows: [string, number | null][] = [
     [tr(lang, "fire"), eff(c.fogo)],

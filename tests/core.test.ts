@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoDetectCampaignFromStats, buildDefaultQuests, CAMPAIGN_CATALOG, computeCampaignSummary, mergeCampaignDefaults } from "../src/data/campaign";
+import { ACT_META, autoDetectCampaignFromStats, buildDefaultQuests, calcPassivePointBudget, calcPoE2ResPenalty, CAMPAIGN_CATALOG, computeCampaignSummary, MAX_PASSIVE_POINTS, mergeCampaignDefaults } from "../src/data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../src/data/classes";
 import { formatCompactNumber, translateGemName, translatePtText } from "../src/data/i18n";
 import { convertCurrency, DEFAULT_ECONOMY_RATES, estimateItemValue, parseCurrencyQuery } from "../src/services/economy";
@@ -266,17 +266,37 @@ describe("Economy, Campaign Auto-Detect & Jewels Advisor (v4.5)", () => {
     expect(est.label).toContain("Ex");
   });
 
-  it("auto-detects campaign milestones from character level, spirit and charm slots", () => {
+  it("auto-detects campaign milestones including Act 4 choices, icons, penalty and 122 passive budget", () => {
     const { updated, added } = autoDetectCampaignFromStats(
       { nivel: 70, espirito: 100, passivas: 90, itens: { "Charm 3": {} }, hasData: true },
       buildDefaultQuests()
     );
-    expect(added).toBeGreaterThan(15);
+    expect(added).toBeGreaterThan(25);
     expect(updated.find(q => q.id === "a1_cold")?.done).toBe(true);
     expect(updated.find(q => q.id === "a2_relics")?.done).toBe(true);
     expect(updated.find(q => q.id === "a5_spirit")?.autoDetected).toBe(true);
-    // Escolhas exclusivas ficam abertas para confirmação do jogador
-    expect(updated.find(q => q.id === "a3_venom")?.done).toBe(false);
+    // Escolhas obrigatórias dos Atos 3 e 4 agora são detectadas automaticamente com flag autoDetected
+    for (const id of ["a3_venom", "a4_karui", "a4_justice", "a4_tawhoa", "a4_tasalio", "a4_ngamahu"]) {
+      const q = updated.find(x => x.id === id);
+      expect(q?.done).toBe(true);
+      expect(q?.autoDetected).toBe(true);
+    }
+
+    // Atos 2 a 6 compartilham o mesmo ícone do Ato 1
+    for (const act of [1, 2, 3, 4, 5, 6]) {
+      expect(ACT_META[act].ico).toBe(ACT_META[1].ico);
+    }
+    expect(ACT_META[7].ico).toBe("trophy");
+
+    // Penalidade automática de resistências no PoE2
+    expect(calcPoE2ResPenalty(10)).toBe(0);
+    expect(calcPoE2ResPenalty(35)).toBe(-30);
+    expect(calcPoE2ResPenalty(70)).toBe(-60);
+
+    // Orçamento oficial de até 122 pontos de passiva (98 nível + 24 campanha)
+    expect(MAX_PASSIVE_POINTS).toBe(122);
+    expect(calcPassivePointBudget(99, 24)).toBe(122);
+    expect(calcPassivePointBudget(70, 20)).toBe(89);
   });
 
   it("generates jewel upgrade suggestions with Trade2 link", () => {

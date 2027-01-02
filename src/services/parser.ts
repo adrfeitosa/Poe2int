@@ -129,8 +129,14 @@ export function parseItemText(raw: string): ItemData {
   };
 }
 
+export function effectiveResPenalty(c: Pick<CharacterStats, "resIncludesPenalty">, penalty = 0): number {
+  if (c.resIncludesPenalty) return 0;
+  return Number.isFinite(Number(penalty)) ? Number(penalty) : 0;
+}
+
 export function buildPurchases(c: CharacterStats, penalty = 0): PurchaseHint[] {
   const out: PurchaseHint[] = [];
+  const pen = effectiveResPenalty(c, penalty);
   const hasMod = (slot: string, re: RegExp) =>
     Boolean(c.itens?.[slot]?.m?.some(s => re.test(s)));
 
@@ -144,12 +150,12 @@ export function buildPurchases(c: CharacterStats, penalty = 0): PurchaseHint[] {
   ];
   for (const [raw, label, slot] of checks) {
     if (raw !== null && Number.isFinite(raw)) {
-      const eff = raw + penalty;
+      const eff = raw + pen;
       if (eff < 75) out.push({ icon: "shield", text: `Resistência a ${label}: faltam ${75 - eff}%`, priority: "high", slot });
     }
   }
-  if (c.caos !== null && Number.isFinite(c.caos) && c.caos + penalty < 30) {
-    out.push({ icon: "ring", text: `Resistência a caos: ${c.caos + penalty}% (meta 30%+)`, priority: "normal", slot: "Ring" });
+  if (c.caos !== null && Number.isFinite(c.caos) && c.caos + pen < 30) {
+    out.push({ icon: "ring", text: `Resistência a caos: ${c.caos + pen}% (meta 30%+)`, priority: "normal", slot: "Ring" });
   }
   return out.slice(0, 5);
 }
@@ -202,16 +208,22 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
   });
 
   const specEl = doc.querySelector("Tree > Spec");
-  const nodesAttr = specEl?.getAttribute("nodes") ?? "";
-  const nodeList = nodesAttr ? nodesAttr.split(",").filter(Boolean) : [];
+  const splitIds = (raw: string | null | undefined) => (raw ? raw.split(",").map(s => s.trim()).filter(Boolean) : []);
+  const nodesRaw = splitIds(specEl?.getAttribute("nodes"));
+  const set1Ids = splitIds(specEl?.getAttribute("weaponSet1") ?? specEl?.getAttribute("nodeSet1"));
+  const set2Ids = splitIds(specEl?.getAttribute("weaponSet2") ?? specEl?.getAttribute("nodeSet2"));
+  const ascIds = splitIds(specEl?.getAttribute("ascendancyNodes"));
+  const ascIdSet = new Set(ascIds);
+  const allIdSet = new Set<string>([...nodesRaw, ...set1Ids, ...set2Ids, ...ascIds]);
+  const passiveIdSet = new Set<string>([...nodesRaw, ...set1Ids, ...set2Ids].filter(id => !ascIdSet.has(id)));
+  const nodeList = Array.from(allIdSet);
+  const passiveCount = passiveIdSet.size || nodesRaw.length || null;
   const masteryAttr = specEl?.getAttribute("masteryEffects") ?? "";
   const masteries = masteryAttr ? masteryAttr.split("},{").filter(Boolean).length : null;
-  const set1Attr = specEl?.getAttribute("weaponSet1") ?? specEl?.getAttribute("nodeSet1") ?? "";
-  const set2Attr = specEl?.getAttribute("weaponSet2") ?? specEl?.getAttribute("nodeSet2") ?? "";
   const keystonesAttr = specEl?.getAttribute("keystones") ?? "";
   const notablesAttr = specEl?.getAttribute("notables") ?? "";
   const ascPtsRaw = parseInt(buildEl.getAttribute("ascendancyPoints") ?? "", 10);
-  const ascPoints = Number.isFinite(ascPtsRaw) ? ascPtsRaw : null;
+  const ascPoints = Number.isFinite(ascPtsRaw) ? ascPtsRaw : (ascIds.length ? Math.min(8, ascIds.length) : null);
 
   const mainGroupIdx = parseInt(buildEl.getAttribute("mainSocketGroup") ?? "1", 10);
   const fullDps = stNum("CombinedDPS") ?? stNum("TotalDPS") ?? stNum("FullDPS") ?? stNum("WithBleedDPS") ?? stNum("WithIgniteDPS") ?? stNum("WithPoisonDPS") ?? stNum("TotalDotDPS") ?? null;
@@ -268,10 +280,10 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
 
   const treeUrl = specEl?.querySelector("URL")?.textContent?.trim() || ninjaUrl || "";
   const tree: TreeInfo = {
-    totalNodes: nodeList.length || null,
+    totalNodes: passiveCount,
     nodeIds: nodeList.length ? nodeList : undefined,
-    weaponSet1Pts: set1Attr ? set1Attr.split(",").filter(Boolean).length : null,
-    weaponSet2Pts: set2Attr ? set2Attr.split(",").filter(Boolean).length : null,
+    weaponSet1Pts: set1Ids.length || null,
+    weaponSet2Pts: set2Ids.length || null,
     ascPoints,
     keystones: keystonesAttr ? keystonesAttr.split(",").map(s => s.trim()).filter(Boolean) : [],
     notables: notablesAttr ? notablesAttr.split(",").map(s => s.trim()).filter(Boolean) : [],
@@ -281,6 +293,11 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
     source: "ninja"
   };
 
+  const lifeRegenRaw = stNum("LifeRegenRecovery") ?? stNum("LifeRegen");
+  const manaRegenRaw = stNum("ManaRegenRecovery") ?? stNum("ManaRegen");
+  const esRegenRaw = stNum("EnergyShieldRegenRecovery") ?? stNum("EnergyShieldRegen");
+  const esRechRaw = stNum("EnergyShieldRecharge");
+
   const c: CharacterStats = {
     nivel: level,
     classe: buildEl.getAttribute("ascendClassName") || buildEl.getAttribute("className") || "",
@@ -289,16 +306,17 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
     liga: buildEl.getAttribute("league") || oldChar?.liga || DEFAULT_LEAGUE,
     source: "ninja",
     fullDps: fullDps !== null ? Math.round(fullDps) : null,
+    avgDmg: mainAvgDmg !== null ? Math.round(mainAvgDmg) : null,
     vida: stInt("Life"),
     mana: stInt("Mana"),
     escudo: stInt("EnergyShield"),
     evasao: stInt("Evasion"),
     armadura: stInt("Armour"),
-    vidaRegen: stNum("LifeRegen") !== null ? Math.round(stNum("LifeRegen")! * 10) / 10 : null,
-    manaRegen: stNum("ManaRegen") !== null ? Math.round(stNum("ManaRegen")! * 10) / 10 : null,
-    esRegen: stNum("EnergyShieldRegen") !== null ? Math.round(stNum("EnergyShieldRegen")! * 10) / 10 : null,
-    esRecharge: stNum("EnergyShieldRecharge") !== null ? Math.round(stNum("EnergyShieldRecharge")! * 10) / 10 : null,
-    evadeChance: stInt("EvadeChance") ?? stInt("MeleeEvadeChance"),
+    vidaRegen: lifeRegenRaw !== null ? Math.round(lifeRegenRaw * 10) / 10 : null,
+    manaRegen: manaRegenRaw !== null ? Math.round(manaRegenRaw * 10) / 10 : null,
+    esRegen: esRegenRaw !== null ? Math.round(esRegenRaw * 10) / 10 : null,
+    esRecharge: esRechRaw !== null ? Math.round(esRechRaw * 10) / 10 : null,
+    evadeChance: stInt("EvadeChance") ?? stInt("MeleeEvadeChance") ?? stInt("ProjectileEvadeChance"),
     physMit: stInt("PhysicalDamageReduction"),
     accuracy: stInt("Accuracy"),
     forca: stInt("Str"),
@@ -309,7 +327,13 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
     gelo: stInt("ColdResist"),
     raio: stInt("LightningResist"),
     caos: stInt("ChaosResist"),
-    passivas: nodeList.length || null,
+    fogoOverCap: stInt("FireResistOverCap"),
+    geloOverCap: stInt("ColdResistOverCap"),
+    raioOverCap: stInt("LightningResistOverCap"),
+    caosOverCap: stInt("ChaosResistOverCap"),
+    // PoB XML já exporta Fire/Cold/Lightning/ChaosResist líquidos com penalidade PoE2 aplicada
+    resIncludesPenalty: true,
+    passivas: passiveCount,
     itens,
     joias,
     gemas,
@@ -457,6 +481,7 @@ export function parseGggCharacterJson(payload: Record<string, unknown>, penalty 
     liga: league,
     source: "ggg",
     fullDps: numOrNull(stats.dps ?? stats.fullDps),
+    avgDmg: numOrNull(stats.avgDmg ?? stats.averageDamage),
     vida: numOrNull(stats.life),
     mana: numOrNull(stats.mana),
     escudo: numOrNull(stats.energyShield),
@@ -470,6 +495,7 @@ export function parseGggCharacterJson(payload: Record<string, unknown>, penalty 
     gelo: numOrNull(stats.coldRes ?? stats.coldResistance),
     raio: numOrNull(stats.lightningRes ?? stats.lightningResistance),
     caos: numOrNull(stats.chaosRes ?? stats.chaosResistance),
+    resIncludesPenalty: false,
     passivas: hashes.length || numOrNull(passivesObj.total) || null,
     itens,
     joias,
@@ -575,12 +601,23 @@ export function parseNinjaCharacterJson(parsed: Record<string, unknown>, penalty
   }
 
   const maxDps = skills.reduce((acc, s) => Math.max(acc, s.dps ?? 0), 0) || null;
+  const maxAvgDmg = skills.reduce((acc, s) => Math.max(acc, s.avgDmg ?? 0), 0) || null;
   const rawTree = (parsed.tree && typeof parsed.tree === "object" ? parsed.tree : {}) as Record<string, unknown>;
+  const rawNodeIds = Array.isArray(rawTree.nodeIds)
+    ? rawTree.nodeIds.map(String).filter(Boolean)
+    : Array.isArray(rawTree.nodes)
+      ? rawTree.nodes.map(String).filter(Boolean)
+      : [];
   const asc: AscNode[] = Array.isArray(parsed.asc ?? src.asc)
     ? ((parsed.asc ?? src.asc) as AscNode[])
     : [];
 
   const rawJewels = Array.isArray(parsed.joias ?? parsed.jewels) ? ((parsed.joias ?? parsed.jewels) as ItemData[]) : [];
+  const resIncludesPenalty = typeof stats.resIncludesPenalty === "boolean"
+    ? stats.resIncludesPenalty
+    : typeof src.resIncludesPenalty === "boolean"
+      ? src.resIncludesPenalty
+      : true;
   const char: CharacterStats = {
     nivel: num(src.nivel, src.level),
     classe: String(src.classe ?? src.ascendancy ?? src.class ?? ""),
@@ -589,6 +626,7 @@ export function parseNinjaCharacterJson(parsed: Record<string, unknown>, penalty
     liga: league,
     source: "ninja",
     fullDps: num(src.fullDps, stats.dps, maxDps),
+    avgDmg: num(src.avgDmg, stats.avgDmg, stats.averageDamage, maxAvgDmg),
     vida: num(src.vida, src.life, stats.life),
     mana: num(src.mana, stats.mana),
     escudo: num(src.escudo, src.energyShield, stats.energyShield),
@@ -602,13 +640,19 @@ export function parseNinjaCharacterJson(parsed: Record<string, unknown>, penalty
     gelo: num(src.gelo, src.coldRes, stats.coldRes),
     raio: num(src.raio, src.lightningRes, stats.lightningRes),
     caos: num(src.caos, src.chaosRes, stats.chaosRes),
-    passivas: num(src.passivas, rawTree.totalNodes),
+    fogoOverCap: num(src.fogoOverCap, stats.fireResOverCap),
+    geloOverCap: num(src.geloOverCap, stats.coldResOverCap),
+    raioOverCap: num(src.raioOverCap, stats.lightningResOverCap),
+    caosOverCap: num(src.caosOverCap, stats.chaosResOverCap),
+    resIncludesPenalty,
+    passivas: num(src.passivas, rawTree.totalNodes, rawNodeIds.length || null),
     itens: ((parsed.itens ?? parsed.items ?? {}) as Record<string, ItemData>),
     joias: rawJewels,
     gemas,
     skills,
     tree: {
-      totalNodes: num(rawTree.totalNodes, src.passivas),
+      totalNodes: num(rawTree.totalNodes, src.passivas, rawNodeIds.length || null),
+      nodeIds: rawNodeIds.length ? rawNodeIds : undefined,
       weaponSet1Pts: num(rawTree.weaponSet1Pts),
       weaponSet2Pts: num(rawTree.weaponSet2Pts),
       ascPoints: num(rawTree.ascPoints, src.ascPoints),

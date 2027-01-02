@@ -9,11 +9,11 @@ export interface ActMeta {
 
 export const ACT_META: Record<number, ActMeta> = {
   1: { title: "Ato 1", en: "Act 1", sub: "Ogham", ico: "cold" },
-  2: { title: "Ato 2", en: "Act 2", sub: "Deserto Vastiri", ico: "light" },
-  3: { title: "Ato 3", en: "Act 3", sub: "Ziggurat & Selva", ico: "fire" },
-  4: { title: "Ato 4", en: "Act 4", sub: "Kingsmarch & Ilhas", ico: "shield" },
-  5: { title: "Ato 5", en: "Act 5", sub: "Oriath & Criptas", ico: "spirit" },
-  6: { title: "Ato 6", en: "Act 6", sub: "A Besta", ico: "star" },
+  2: { title: "Ato 2", en: "Act 2", sub: "Deserto Vastiri", ico: "cold" },
+  3: { title: "Ato 3", en: "Act 3", sub: "Ziggurat & Selva", ico: "cold" },
+  4: { title: "Ato 4", en: "Act 4", sub: "Kingsmarch & Ilhas", ico: "cold" },
+  5: { title: "Ato 5", en: "Act 5", sub: "Oriath & Criptas", ico: "cold" },
+  6: { title: "Ato 6", en: "Act 6", sub: "A Besta", ico: "cold" },
   7: { title: "Pós-Campanha", en: "Endgame", sub: "Kingsmarch / Expedição", ico: "trophy" }
 };
 
@@ -143,7 +143,31 @@ export function mergeCampaignDefaults(savedQuests?: Partial<QuestRewardState>[])
   });
 }
 
+// Penalidade automática de resistências no PoE2 (-10% por ato após o Ato 1; -60% no endgame Nv.65+)
+export function calcPoE2ResPenalty(level: number | null | undefined): number {
+  const lv = Number(level ?? 0);
+  if (!Number.isFinite(lv) || lv < 18) return 0;
+  if (lv >= 65) return -60;
+  if (lv >= 53) return -50;
+  if (lv >= 45) return -40;
+  if (lv >= 32) return -30;
+  if (lv >= 20) return -20;
+  return -10;
+}
+
+// Máximo oficial de passivas no PoE2: até 98 por nível (Nv.99) + 24 da campanha = 122 pontos
+export const MAX_PASSIVE_POINTS = 122;
+
+export function calcPassivePointBudget(level: number | null | undefined, campaignPoints = 0): number {
+  const lv = Math.max(1, Number(level ?? 1));
+  const fromLevel = Math.min(98, Math.max(0, lv - 1));
+  const fromCamp = Math.min(24, Math.max(0, campaignPoints));
+  return Math.min(MAX_PASSIVE_POINTS, fromLevel + fromCamp);
+}
+
 // Detecta automaticamente marcos concluídos da campanha ao ler ficha do poe.ninja / API GGG
+// Inclui recompensas obrigatórias com escolha (Tatuagens do Ato 4, Lição Karui, Deusa da Justiça, Tônico Venenoso),
+// marcadas com autoDetected:true para o jogador confirmar qual opção escolheu.
 export function autoDetectCampaignFromStats(
   char: { nivel: number | null; espirito: number | null; passivas: number | null; itens: Record<string, unknown>; hasData: boolean },
   quests: QuestRewardState[]
@@ -163,10 +187,12 @@ export function autoDetectCampaignFromStats(
   let added = 0;
   const updated = quests.map(q => {
     if (q.done) return q;
-    const isChoiceOnly = Boolean(q.choice && q.id !== "a2_relics");
     let mark = false;
-    if (!isChoiceOnly && clearedActs.has(q.act)) mark = true;
+    // Atos 1–6 já ultrapassados pelo nível do personagem (inclui escolhas obrigatórias do Ato 3/4)
+    if (q.act >= 1 && q.act <= 6 && clearedActs.has(q.act)) mark = true;
+    // Slots de patuá indicam Relíquias do Clã concluídas no Ato 2
     if (q.id === "a2_relics" && hasCharm3) mark = true;
+    // Bônus de espírito do DB confirmam Crânios de Espírito
     if (spirit >= 100 && (q.id === "a1_spirit" || q.id === "a3_spirit" || q.id === "a5_spirit")) mark = true;
     else if (spirit >= 60 && (q.id === "a1_spirit" || q.id === "a3_spirit")) mark = true;
     else if (spirit >= 30 && q.id === "a1_spirit") mark = true;

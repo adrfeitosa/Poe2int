@@ -358,7 +358,7 @@ export function recommendJewels(budget: BudgetTier = "budget"): OrioReply {
   const rec = store.active();
   const c = rec.char;
   const rates = store.state.economy;
-  const pen = Number(rec.profile.resPenalty || 0);
+  const pen = c.resIncludesPenalty ? 0 : Number(rec.profile.resPenalty || 0);
   const jewels = c.joias ?? [];
   const lowClass = `${c.classe} ${c.baseClasse ?? ""}`.toLowerCase();
 
@@ -471,7 +471,7 @@ export class OrioEngine {
     const rec = store.active();
     const c = rec.char;
     const rates = store.state.economy;
-    const pen = Number(rec.profile.resPenalty || 0);
+    const pen = c.resIncludesPenalty ? 0 : Number(rec.profile.resPenalty || 0);
     const bud = ORIO_BUDGETS[budget];
     const miss: string[] = [];
     if (c.fogo !== null && c.fogo + pen < 75) miss.push(`Fogo +${75 - (c.fogo + pen)}%`);
@@ -512,7 +512,7 @@ export class OrioEngine {
     const rec = store.active();
     const c = rec.char;
     const camp = computeCampaignSummary(rec.quests);
-    const pen = Number(rec.profile.resPenalty || 0);
+    const pen = c.resIncludesPenalty ? 0 : Number(rec.profile.resPenalty || 0);
     const eff = (v: number | null) => (v !== null ? v + pen : null);
     const f = eff(c.fogo), g = eff(c.gelo), r = eff(c.raio), k = eff(c.caos);
 
@@ -664,7 +664,7 @@ export class OrioEngine {
     const rec = store.active();
     const c = rec.char;
     const camp = computeCampaignSummary(rec.quests);
-    const pen = Number(rec.profile.resPenalty || 0);
+    const pen = c.resIncludesPenalty ? 0 : Number(rec.profile.resPenalty || 0);
     return {
       personagem: rec.profile.name,
       liga: rec.profile.league,

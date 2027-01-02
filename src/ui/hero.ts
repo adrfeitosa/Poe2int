@@ -22,19 +22,22 @@ export function renderHero(ui: HeroUiState): void {
   const prof = rec.profile;
   const mods = store.state.heroModules;
   const camp = computeCampaignSummary(rec.quests);
-  const pen = Number.isFinite(Number(prof.resPenalty)) ? Number(prof.resPenalty) : 0;
+  const rawPen = Number.isFinite(Number(prof.resPenalty)) ? Number(prof.resPenalty) : 0;
+  const pen = c.resIncludesPenalty ? 0 : rawPen;
   const eff = (v: number | null) => (v !== null && Number.isFinite(v) ? v + pen : null);
   const profiles = store.state.profiles;
   const classMeta = resolveClassMeta(c.classe, c.baseClasse);
   const classLabel = formatClassLabel(classMeta, lang);
-  const srcLabel = c.source === "ggg" ? "API GGG" : (c.source === "ninja" ? "poe.ninja" : "");
   const lvlText = c.hasData && c.nivel !== null ? `${tr(lang, "levelShort")}${c.nivel}` : "";
+  const penLabel = c.resIncludesPenalty
+    ? "Pen. PoE2 aplicada"
+    : `${esc(tr(lang, "penalty"))}: ${esc(rawPen)}%`;
 
   const rings = [
-    { key: "fogo", label: tr(lang, "fire"), ico: "fire", raw: c.fogo, val: eff(c.fogo), col: "var(--fire)", cap: 75 },
-    { key: "gelo", label: tr(lang, "cold"), ico: "cold", raw: c.gelo, val: eff(c.gelo), col: "var(--cold)", cap: 75 },
-    { key: "raio", label: tr(lang, "light"), ico: "light", raw: c.raio, val: eff(c.raio), col: "var(--light)", cap: 75 },
-    { key: "caos", label: tr(lang, "chaos"), ico: "chaos", raw: c.caos, val: eff(c.caos), col: "var(--chaos)", cap: 30 }
+    { key: "fogo", label: tr(lang, "fire"), ico: "fire", raw: c.fogo, val: eff(c.fogo), over: c.fogoOverCap ?? null, col: "var(--fire)", cap: 75 },
+    { key: "gelo", label: tr(lang, "cold"), ico: "cold", raw: c.gelo, val: eff(c.gelo), over: c.geloOverCap ?? null, col: "var(--cold)", cap: 75 },
+    { key: "raio", label: tr(lang, "light"), ico: "light", raw: c.raio, val: eff(c.raio), over: c.raioOverCap ?? null, col: "var(--light)", cap: 75 },
+    { key: "caos", label: tr(lang, "chaos"), ico: "chaos", raw: c.caos, val: eff(c.caos), over: c.caosOverCap ?? null, col: "var(--chaos)", cap: 30 }
   ];
 
   const profBar = profiles.length > 1
@@ -70,7 +73,7 @@ export function renderHero(ui: HeroUiState): void {
         <div class="hero-title">
           <div class="hero-name-row">
             <b>${esc(prof.name)}</b>
-            ${srcLabel ? `<span class="hero-src-chip ${c.source === "ggg" ? "ggg" : "ninja"}">${esc(srcLabel)}</span>` : (!c.hasData ? `<span class="badge warn">${esc(tr(lang, "noData"))}</span>` : "")}
+            ${!c.hasData ? `<span class="badge warn">${esc(tr(lang, "noData"))}</span>` : ""}
           </div>
           <div class="hero-class-line">${esc(classLabel || tr(lang, "noClass"))}</div>
           <div class="hero-meta">
@@ -143,9 +146,9 @@ export function renderHero(ui: HeroUiState): void {
             <button type="button" class="btn-xs" data-close-res aria-label="Fechar">✕</button>
           </div>
           <div class="res-detail-stats">
-            <span>${esc(tr(lang, "base"))}: <b>${sel.raw !== null ? `${esc(sel.raw)}%` : "–"}</b></span>
-            <span>${esc(tr(lang, "penalty"))}: <b>${esc(pen)}%</b></span>
-            <span>${esc(tr(lang, "goal"))}: <b>${sel.cap}%</b></span>
+            <span>${c.resIncludesPenalty ? "Líq." : esc(tr(lang, "base"))}: <b>${sel.raw !== null ? `${esc(sel.raw)}%` : "–"}</b></span>
+            <span>${c.resIncludesPenalty ? "Pen. PoE2: <b>inclusa</b>" : `${esc(tr(lang, "penalty"))}: <b>${esc(rawPen)}%</b>`}</span>
+            ${sel.over !== null ? `<span>Overcap: <b>+${esc(sel.over)}%</b></span>` : `<span>${esc(tr(lang, "goal"))}: <b>${sel.cap}%</b></span>`}
             <span>${miss === 0 ? `<b style="color:var(--ok)">${esc(tr(lang, "capReached"))}</b>` : `${esc(tr(lang, "missing"))} <b style="color:var(--err)">${esc(miss)}%</b>`}</span>
           </div>
           ${freeBuffs.length ? `<div class="mut" style="font-size:.78rem;margin-bottom:7px">${esc(tr(lang, "pendingFree"))} ${freeBuffs.map(q => `Ato ${q.act} (${esc(q.name)})`).join(", ")}</div>` : ""}
@@ -158,7 +161,7 @@ export function renderHero(ui: HeroUiState): void {
 
     body += `
       <div class="hud-module">
-        <div class="hud-mod-lbl"><span>${esc(tr(lang, "resists"))}</span><span>${esc(tr(lang, "penalty"))}: ${esc(pen)}%</span></div>
+        <div class="hud-mod-lbl"><span>${esc(tr(lang, "resists"))}</span><span>${penLabel}</span></div>
         <div class="rings">
           ${rings.map(r => {
             const pct = clamp(r.val !== null ? (r.val / r.cap) * 100 : 0, 0, 100);
@@ -175,14 +178,22 @@ export function renderHero(ui: HeroUiState): void {
   }
 
   if (mods.attrs) {
+    const quickAttrs = [
+      { ico: "str", col: "#f08060", val: c.forca ?? "–", label: tr(lang, "str") },
+      { ico: "dex", col: "#66e09a", val: c.destreza ?? "–", label: tr(lang, "dex") },
+      { ico: "int", col: "#69baff", val: c.intel ?? "–", label: tr(lang, "int") },
+      { ico: "spirit", col: "#c59bff", val: c.espirito ?? camp.spirit, label: tr(lang, "spirit") }
+    ];
     body += `
       <div class="hud-module">
         <div class="hud-mod-lbl"><span>${esc(tr(lang, "quickAttrs"))}</span></div>
         <div class="hud-mini-strip">
-          <button type="button" class="mini-pill" data-open-view="char" data-open-ctab="attrs">${uiIc("str")}<b>${esc(c.forca ?? "–")}</b><span>${esc(tr(lang, "str"))}</span></button>
-          <button type="button" class="mini-pill" data-open-view="char" data-open-ctab="attrs">${uiIc("dex")}<b>${esc(c.destreza ?? "–")}</b><span>${esc(tr(lang, "dex"))}</span></button>
-          <button type="button" class="mini-pill" data-open-view="char" data-open-ctab="attrs">${uiIc("int")}<b>${esc(c.intel ?? "–")}</b><span>${esc(tr(lang, "int"))}</span></button>
-          <button type="button" class="mini-pill" data-open-view="char" data-open-ctab="attrs">${uiIc("spirit")}<b>${esc(c.espirito ?? camp.spirit)}</b><span>${esc(tr(lang, "spirit"))}</span></button>
+          ${quickAttrs.map(a => `
+            <button type="button" class="mini-pill" data-open-view="char" data-open-ctab="attrs" style="--sc:${a.col}">
+              <span class="src-ico">${uiIc(a.ico)}</span>
+              <b>${esc(a.val)}</b>
+              <span class="mini-lbl">${esc(a.label)}</span>
+            </button>`).join("")}
         </div>
       </div>`;
   }

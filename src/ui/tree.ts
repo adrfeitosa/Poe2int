@@ -1,3 +1,4 @@
+import { calcPassivePointBudget, computeCampaignSummary, MAX_PASSIVE_POINTS } from "../data/campaign";
 import { resolveClassMeta } from "../data/classes";
 import { translatePtText, tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
@@ -77,6 +78,7 @@ export function renderTree(ui: TreeUiState = { ascView: "list", jewelsView: "lis
   const c = rec.char;
   const tree = c.tree;
   const classMeta = resolveClassMeta(c.classe, c.baseClasse);
+  const camp = computeCampaignSummary(rec.quests);
 
   const resolved = tree.nodeIds?.length ? resolveRepoeTreeIds(tree.nodeIds) : null;
   const ascItems = rec.asc.length
@@ -99,6 +101,20 @@ export function renderTree(ui: TreeUiState = { ascView: "list", jewelsView: "lis
   const externalUrl = rec.profile.ninjaUrl || tree.url || "";
   const jewelTotal = c.joias.length || resolved?.jewelSockets || 0;
   const ascPts = tree.ascPoints ?? c.ascPoints ?? (ascItems.length ? Math.min(8, ascItems.length * 2) : null);
+
+  // Pontos de passiva automáticos (máximo oficial PoE2: 98 por nível + 24 da campanha = 122)
+  const resolvedPassiveCount = resolved
+    ? Math.max(0, (tree.nodeIds?.length ?? 0) - resolved.ascNodes.length)
+    : 0;
+  const allocatedPts = Math.min(
+    MAX_PASSIVE_POINTS,
+    tree.totalNodes ?? c.passivas ?? (resolvedPassiveCount || 0)
+  );
+  const levelBudget = calcPassivePointBudget(c.nivel, camp.points);
+  const ptsPct = Math.max(0, Math.min(100, Math.round((allocatedPts / MAX_PASSIVE_POINTS) * 100)));
+  const dbSourceLabel = tree.nodeIds?.length
+    ? `Auto DB (${tree.nodeIds.length} nós)`
+    : (allocatedPts ? "Auto DB" : "Sem IDs");
 
   if (!c.hasData) {
     host.innerHTML = `
@@ -150,66 +166,76 @@ export function renderTree(ui: TreeUiState = { ascView: "list", jewelsView: "lis
       </div>
     </div>
 
-    <section class="tree-card">
-      <div class="tree-card-head">
-        <div class="tree-card-title">
-          <span class="tree-card-ico asc">${uiIc(classMeta.iconKey || "trophy")}</span>
-          <div>
-            <h3>${esc(tr(lang, "ascTitle"))} <span class="badge gold">${ascPts ?? 0}/8 pts</span></h3>
-            <small class="mut">${ascItems.length} nó(s) detalhado(s)</small>
+    <div class="tree-cards-grid">
+      <section class="tree-card">
+        <div class="tree-card-head">
+          <div class="tree-card-title">
+            <span class="tree-card-ico asc">${uiIc(classMeta.iconKey || "trophy")}</span>
+            <div>
+              <h3>${esc(tr(lang, "ascTitle"))} <span class="badge gold">${ascPts ?? 0}/8 pts</span></h3>
+              <small class="mut">${ascItems.length} nó(s) detalhado(s)</small>
+            </div>
           </div>
+          ${viewToggle("asc", ui.ascView)}
         </div>
-        ${viewToggle("asc", ui.ascView)}
-      </div>
-      ${ascItems.length
-        ? `<div class="${ui.ascView === "grid" ? "tree-items-grid" : "tree-items-list"}">
-            ${ascItems.map(a => `
-              <div class="asc-card ${ui.ascView === "grid" ? "grid-mode" : "compact"}">
-                <div class="asc-ico">${a.iconUrl ? `<img src="${esc(a.iconUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-tree-fb="${esc(a.iconKey)}">` : uiIc(a.iconKey)}</div>
-                <div class="asc-body">
-                  <strong>${esc(a.name)}</strong>
-                  ${a.effects.map(ef => `<p class="asc-eff">${esc(ef)}</p>`).join("")}
-                </div>
-              </div>`).join("")}
-          </div>`
-        : `<p class="mut" style="margin:6px 0 0;font-size:.82rem">Nenhuma passiva de ascendência detalhada nesta leitura.</p>`}
-    </section>
-
-    <section class="tree-card">
-      <div class="tree-card-head">
-        <div class="tree-card-title">
-          <span class="tree-card-ico jewel">${uiIc("jewel")}</span>
-          <div>
-            <h3>${esc(tr(lang, "jewels"))} na Árvore <span class="badge ok">${jewelTotal}</span></h3>
-            <small class="mut">${c.joias.length} equipada(s) com mods</small>
-          </div>
-        </div>
-        ${viewToggle("jewels", ui.jewelsView)}
-      </div>
-      ${c.joias.length
-        ? `<div class="${ui.jewelsView === "grid" ? "tree-items-grid" : "tree-items-list"}">
-            ${c.joias.map(j => {
-              const jIcon = j.iconUrl || repoeItemIcon(j.n, j.b);
-              return `
-                <div class="tree-jewel-card ${ui.jewelsView === "grid" ? "grid-mode" : "compact"}" style="--r:${RARITY_COLOR[j.r]}">
-                  <div class="tj-ico">${jIcon ? `<img src="${esc(jIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-tree-fb="jewel">` : uiIc("jewel")}</div>
-                  <div class="tj-body">
-                    <strong style="color:${RARITY_COLOR[j.r]}">${esc(isPt ? translatePtText(j.n) : j.n)}</strong>
-                    ${j.b ? `<small class="mut">${esc(isPt ? translatePtText(j.b) : j.b)}</small>` : ""}
-                    ${j.m.length ? `<ul>${j.m.slice(0, ui.jewelsView === "grid" ? 3 : 6).map(m => `<li>${esc(isPt ? translatePtText(m) : m)}</li>`).join("")}</ul>` : ""}
+        ${ascItems.length
+          ? `<div class="${ui.ascView === "grid" ? "tree-items-grid" : "tree-items-list"}">
+              ${ascItems.map(a => `
+                <div class="asc-card ${ui.ascView === "grid" ? "grid-mode" : "compact"}">
+                  <div class="asc-ico">${a.iconUrl ? `<img src="${esc(a.iconUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-tree-fb="${esc(a.iconKey)}">` : uiIc(a.iconKey)}</div>
+                  <div class="asc-body">
+                    <strong>${esc(a.name)}</strong>
+                    ${a.effects.map(ef => `<p class="asc-eff">${esc(ef)}</p>`).join("")}
                   </div>
-                </div>`;
-            }).join("")}
-          </div>`
-        : `<p class="mut" style="margin:6px 0 0;font-size:.82rem">Nenhuma joia soquetada nesta leitura.</p>`}
-      <div class="skill-foot">
-        <button type="button" class="btn-xs btn-primary" data-ask-orio="jewels">✦ Orio: sugerir joias</button>
-      </div>
-    </section>
+                </div>`).join("")}
+            </div>`
+          : `<p class="mut" style="margin:6px 0 0;font-size:.82rem">Nenhuma passiva de ascendência detalhada nesta leitura.</p>`}
+      </section>
+
+      <section class="tree-card">
+        <div class="tree-card-head">
+          <div class="tree-card-title">
+            <span class="tree-card-ico jewel">${uiIc("jewel")}</span>
+            <div>
+              <h3>${esc(tr(lang, "jewels"))} na Árvore <span class="badge ok">${jewelTotal}</span></h3>
+              <small class="mut">${c.joias.length} equipada(s) com mods</small>
+            </div>
+          </div>
+          ${viewToggle("jewels", ui.jewelsView)}
+        </div>
+        ${c.joias.length
+          ? `<div class="${ui.jewelsView === "grid" ? "tree-items-grid" : "tree-items-list"}">
+              ${c.joias.map(j => {
+                const jIcon = j.iconUrl || repoeItemIcon(j.n, j.b);
+                return `
+                  <div class="tree-jewel-card ${ui.jewelsView === "grid" ? "grid-mode" : "compact"}" style="--r:${RARITY_COLOR[j.r]}">
+                    <div class="tj-ico">${jIcon ? `<img src="${esc(jIcon)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-tree-fb="jewel">` : uiIc("jewel")}</div>
+                    <div class="tj-body">
+                      <strong style="color:${RARITY_COLOR[j.r]}">${esc(isPt ? translatePtText(j.n) : j.n)}</strong>
+                      ${j.b ? `<small class="mut">${esc(isPt ? translatePtText(j.b) : j.b)}</small>` : ""}
+                      ${j.m.length ? `<ul>${j.m.slice(0, ui.jewelsView === "grid" ? 3 : 6).map(m => `<li>${esc(isPt ? translatePtText(m) : m)}</li>`).join("")}</ul>` : ""}
+                    </div>
+                  </div>`;
+              }).join("")}
+            </div>`
+          : `<p class="mut" style="margin:6px 0 0;font-size:.82rem">Nenhuma joia soquetada nesta leitura.</p>`}
+        <div class="skill-foot">
+          <button type="button" class="btn-xs btn-primary" data-ask-orio="jewels">✦ Orio: sugerir joias</button>
+        </div>
+      </section>
+    </div>
 
     <section class="tree-card tree-constellation-card">
       <div class="sec-head-row">
-        <h2>${uiIc("star")} Árvore das Passivas <span class="badge gold">${esc(tree.totalNodes ?? c.passivas ?? 0)} nós</span></h2>
+        <h2>${uiIc("star")} Árvore das Passivas</h2>
+        <span class="badge gold">${esc(dbSourceLabel)}</span>
+      </div>
+      <div class="tree-pts-strip">
+        <div class="tree-pts-top">
+          <span><b>${allocatedPts}</b> / ${MAX_PASSIVE_POINTS} pontos de passiva</span>
+          <small>Nv.${c.nivel ?? "–"} · Orçamento atual: ${levelBudget} pts (+${camp.points}/24 campanha)</small>
+        </div>
+        <div class="prog-track"><div class="prog-fill" style="width:${ptsPct}%"></div></div>
       </div>
       <div class="row" style="gap:5px;margin-bottom:8px">
         ${([

@@ -1,4 +1,4 @@
-import { autoDetectCampaignFromStats } from "../data/campaign";
+import { autoDetectCampaignFromStats, calcPoE2ResPenalty } from "../data/campaign";
 import { APP_CHANGELOG, APP_VERSION } from "../data/changelog";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
@@ -407,6 +407,8 @@ async function readPoBCode(raw: string, ctx: OptionsContext): Promise<void> {
         r.profile.name = fromUrl || (parsed.classe ? `${parsed.classe} Nv.${parsed.nivel}` : "Exilado");
       }
       r.profile.league = parsed.liga || r.profile.league;
+      // PoB XML já exporta resistências líquidas com penalidade do PoE2 aplicada
+      r.profile.resPenalty = parsed.resIncludesPenalty ? 0 : calcPoE2ResPenalty(parsed.nivel);
       const auto = autoDetectCampaignFromStats(parsed, r.quests);
       r.quests = auto.updated;
       autoAdded = auto.added;

@@ -1,4 +1,4 @@
-import { autoDetectCampaignFromStats, mergeCampaignDefaults } from "../data/campaign";
+import { autoDetectCampaignFromStats, calcPoE2ResPenalty, mergeCampaignDefaults } from "../data/campaign";
 import { DEFAULT_LEAGUE } from "../data/slots";
 import type {
   AppState,
@@ -251,6 +251,7 @@ class AppStore {
       rec.profile.name = result.name;
       if (result.account) rec.profile.account = result.account;
       rec.profile.league = result.league;
+      rec.profile.resPenalty = result.char.resIncludesPenalty ? 0 : calcPoE2ResPenalty(result.char.nivel);
       rec.char = result.char;
       if (result.asc.length) rec.asc = result.asc;
       const auto = autoDetectCampaignFromStats(result.char, rec.quests);
@@ -266,7 +267,7 @@ class AppStore {
 
   // Serialização usada pelo Google Drive sync (opcional)
   serializeForCloud(): string {
-    return JSON.stringify({ app: "Exílio", version: "4.5.0", data: this.state });
+    return JSON.stringify({ app: "Exílio", version: "4.5.1", data: this.state });
   }
 
   restoreFromCloud(text: string): string {

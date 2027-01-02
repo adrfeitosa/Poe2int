@@ -682,4 +682,56 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
 .ai-copy-btn:hover{border-color:var(--gold);color:var(--gold2)}
 .ai-msg.typing{opacity:.78;font-style:italic}
 
+/* v4.5.1 — Quick attrs synced icons, DPS avg, Buffs KPI grid, Tree 122 pts & 2-col grid */
+.mini-pill{gap:4px;padding:7px 4px;min-height:68px;background:radial-gradient(80px 44px at 50% 24%,color-mix(in srgb,var(--sc,var(--gold)) 13%,transparent),transparent 75%),#090c12aa}
+.mini-pill .src-ico{width:28px;height:28px;border-radius:8px}
+.mini-pill .src-ico .ui-ico{width:15px;height:15px;color:var(--sc,var(--gold))}
+.mini-pill .mini-lbl{font-size:.66rem;color:var(--mut);line-height:1}
+
+.dps-avg-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:9px}
+.dps-avg-item{
+  border:1px solid var(--line);border-radius:11px;padding:8px 9px;background:#0b1019;
+  display:flex;flex-direction:column;gap:2px;min-width:0
+}
+.dps-avg-item.main{border-color:#3ddc8455;background:radial-gradient(120px 60px at 0% 0%,#3ddc8416,transparent 75%),#0b1019}
+.dps-avg-item span{font-size:.68rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dps-avg-item b{font-size:1.06rem;color:var(--gold2);line-height:1.1}
+.dps-avg-item.main b{color:var(--ok)}
+.dps-avg-item small{font-size:.66rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.pen-stepper button:disabled{opacity:.45;cursor:not-allowed}
+.pen-auto-btn{color:var(--gold2);border-color:#e2b65c55}
+
+.buff-sec-title{margin:12px 0 7px;font-size:.82rem;color:var(--gold2);text-transform:uppercase;letter-spacing:.05em}
+.buff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+@media(min-width:600px){.buff-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.buff-kpi-card{
+  display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:11px;
+  border:1px solid var(--line);background:#0b1019;min-width:0
+}
+.buff-kpi-card.ok{
+  border-color:color-mix(in srgb,var(--sc,var(--ok)) 42%,var(--line));
+  background:radial-gradient(90px 50px at 0% 50%,color-mix(in srgb,var(--sc,var(--ok)) 14%,transparent),transparent 75%),#0b1019
+}
+.buff-ico{
+  width:28px;height:28px;border-radius:8px;flex:none;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--sc,var(--gold)) 13%,#101622);
+  border:1px solid color-mix(in srgb,var(--sc,var(--gold)) 36%,transparent)
+}
+.buff-ico .ui-ico{width:15px;height:15px;color:var(--sc,var(--gold))}
+.buff-kpi-body{min-width:0;display:flex;flex-direction:column;gap:1px}
+.buff-kpi-body small{font-size:.66rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.buff-kpi-body b{font-size:.84rem;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.buff-kpi-card.ok .buff-kpi-body b{color:var(--gold2)}
+
+.tree-cards-grid{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:780px){.tree-cards-grid{grid-template-columns:1fr 1fr;align-items:start}}
+.tree-pts-strip{
+  border:1px solid #4e3f25;border-radius:11px;padding:8px 10px;margin-bottom:9px;
+  background:radial-gradient(240px 80px at 0% 0%,#e2b65c14,transparent 75%),#0a0f1a
+}
+.tree-pts-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px;font-size:.8rem}
+.tree-pts-top b{color:var(--gold2);font-size:1rem}
+.tree-pts-top small{color:var(--mut);font-size:.71rem}
+
 .sys-footer{margin-top:16px;padding:10px 4px 4px;text-align:center;font-size:.78rem;color:var(--mut);border-top:1px solid #ffffff0d}

@@ -136,6 +136,7 @@ export interface CharacterStats {
   liga: string;
   source: DataSourceId | "";
   fullDps: number | null;
+  avgDmg?: number | null;
   vida: number | null;
   mana: number | null;
   escudo: number | null;
@@ -156,6 +157,11 @@ export interface CharacterStats {
   gelo: number | null;
   raio: number | null;
   caos: number | null;
+  fogoOverCap?: number | null;
+  geloOverCap?: number | null;
+  raioOverCap?: number | null;
+  caosOverCap?: number | null;
+  resIncludesPenalty?: boolean;
   passivas: number | null;
   itens: Record<string, ItemData>;
   joias: ItemData[];

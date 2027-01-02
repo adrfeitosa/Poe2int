@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.5.0";
-export const APP_SW_CACHE = "exilio-v4.5";
+export const APP_VERSION = "v4.5.1";
+export const APP_SW_CACHE = "exilio-v4.5.1";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,19 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.5.0",
+    ver: "v4.5.1",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Campanha: corrigida detecção automática do Ato 4 (inclui Tatuagens, Lição Karui, Deusa da Justiça e Tônico Venenoso marcados como 'Auto · confirmar'); Atos 2 a 6 usam o mesmo ícone do Ato 1; Buffs permanentes organizados em grade KPI com ícones SVG.",
+      "Árvore: layout reorganizado em 2 colunas no desktop (Ascendência & Joias) e barra automática de 122 pontos de passiva (até 98 por nível + 24 da campanha) lidos do DB.",
+      "Ficha: verificação reforçada do DB (regen/mitigação/precisão/overcap), faixa de DPS Principal + Média DPS + Dano Médio e penalidade automática de resistências sem subtração duplicada do PoB.",
+      "Barra equipamento (#hero): removido o badge 'poe.ninja' e sincronizados os ícones coloridos arredondados de Força, Destreza, Inteligência e Espírito em Atributos rápidos."
+    ]
+  },
+  {
+    ver: "v4.5.0",
+    date: "02/01/2027",
     items: [
       "Trade & Orio com economia: conversor Exalted/Divine/Chaos/Vaal/Alch/Regal (sincronização poe.ninja + taxas manuais) e estimativa de valor dos itens.",
       "Opções ganhou a nova aba Agente (4 abas) com motor padrão, personalidade, orçamento, persistência da chave Gemini, sugestões automáticas e exportação do resumo.",
