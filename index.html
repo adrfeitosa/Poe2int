@@ -21,10 +21,14 @@
     <div class="menu-wrap">
       <button type="button" id="cfg" aria-label="Menu" aria-expanded="false">⋮</button>
       <div id="menu-pop" role="menu" hidden>
-        <button type="button" role="menuitem" data-m="profile">👤 Perfil</button>
+        <button type="button" role="menuitem" data-m="profile">👤 Conta & Perfil</button>
+        <button type="button" role="menuitem" data-m="info">📊 Atributos</button>
+        <button type="button" role="menuitem" data-m="prog">🏆 Progresso</button>
+        <div class="sep"></div>
+        <button type="button" role="menuitem" data-m="connections">🔌 Conexões & DBs</button>
         <button type="button" role="menuitem" data-m="options">⚙️ Opções</button>
         <div class="sep"></div>
-        <button type="button" role="menuitem" data-m="exit" class="danger">🚪 Sair</button>
+        <button type="button" role="menuitem" data-m="exit" class="danger">🚪 Voltar ao HUD</button>
       </div>
     </div>
   </header>
@@ -44,75 +48,24 @@
     <section id="gems"></section>
   </main>
 
-  <div id="p-sync" hidden>
-    <section>
-      <h2>Importar JSON (Backup ou poe.ninja)</h2>
-      <p class="mut">Se você baixou um arquivo <b>.json</b>, teste aqui primeiro. O app lê tanto backups do Exílio Companion quanto JSONs de personagem.</p>
-      <div class="dropzone" id="json-drop">
-        <strong>Toque para escolher arquivo .JSON</strong><br>
-        <small class="mut">ou arraste o arquivo para esta área</small>
-      </div>
-      <input id="quick-json-file" type="file" accept=".json,application/json" hidden>
-      <p id="jst" class="msg" role="status"></p>
-    </section>
-
-    <section>
-      <h2 id="h-sync">Sincronizar código PoB</h2>
-      <p class="mut">Cole o código do PoB copiado do poe.ninja para atualizar atributos, itens, gemas e árvore.</p>
-      <p><a id="ninja-link" href="#" target="_blank" rel="noopener">Abrir o poe.ninja</a></p>
-      <input id="pob" autocomplete="off" placeholder="Cole o código do PoB aqui" style="width:100%">
-      <div class="row" style="margin-top:8px">
-        <button type="button" id="btn-parse-pob">Ler código PoB</button>
-        <button type="button" id="btn-clear-pob">Limpar</button>
-      </div>
-      <p id="fst" class="msg" role="status"></p>
-    </section>
-
-    <section>
-      <h2>Importar recompensas do poe.ninja</h2>
-      <p class="mut">Cole o texto da seção "Recompensas de missão" do ninja para marcar automaticamente os bônus concluídos.</p>
-      <textarea id="ninja-text" rows="3" style="width:100%" placeholder="Ex.: Relíquia do Clã do Sol, Tônico Venenoso do Véu, Lição de Kaom..."></textarea>
-      <div class="row" style="margin-top:8px">
-        <button type="button" id="btn-parse-ninja">Reconhecer bônus</button>
-      </div>
-      <p id="nst" class="msg" role="status"></p>
-    </section>
-
-    <section>
-      <h2>Perfil</h2>
-      <div class="stack">
-        <div class="field">
-          <label for="prof-name">Nome do personagem</label>
-          <input id="prof-name" placeholder="DriiFeitosa">
-        </div>
-        <div class="field">
-          <label for="prof-url">Link do poe.ninja</label>
-          <input id="prof-url" placeholder="https://poe.ninja/pt-br/poe2/...">
-        </div>
-        <div class="field">
-          <label for="prof-pen">Penalidade de resistências (%)</label>
-          <input id="prof-pen" type="number" min="-100" max="0" step="10" placeholder="0">
-        </div>
-        <div class="row">
-          <button type="button" id="save-profile">Salvar perfil</button>
-        </div>
-      </div>
-    </section>
-  </div>
-
   <div id="p-tree" hidden></div>
   <div id="p-prog" hidden></div>
   <div id="p-info" hidden></div>
 
   <div id="p-sys" hidden>
-    <div class="opt-tabs" id="sys-tabs">
-      <button type="button" data-stab="options" aria-pressed="true">⚙️ Opções</button>
-      <button type="button" data-stab="connections" aria-pressed="false">🔌 Conexões</button>
-      <button type="button" data-stab="data" aria-pressed="false">💾 Dados</button>
-      <button type="button" data-stab="profile" aria-pressed="false">👤 Conta</button>
+    <div class="subpage-head">
+      <button type="button" class="btn-back" data-go-home aria-label="Voltar ao HUD">← HUD</button>
+      <h2>⚙️ Opções</h2>
     </div>
 
-    <div id="stab-options">
+    <div class="opt-tabs" id="sys-tabs" role="tablist" aria-label="Categorias de opções">
+      <button type="button" role="tab" data-stab="options" aria-pressed="true" aria-selected="true"><span>⚙️</span><span>Opções</span></button>
+      <button type="button" role="tab" data-stab="connections" aria-pressed="false" aria-selected="false"><span>🔌</span><span>Conexões</span></button>
+      <button type="button" role="tab" data-stab="data" aria-pressed="false" aria-selected="false"><span>💾</span><span>Dados</span></button>
+      <button type="button" role="tab" data-stab="profile" aria-pressed="false" aria-selected="false"><span>👤</span><span>Conta</span></button>
+    </div>
+
+    <div id="stab-options" role="tabpanel">
       <div class="opt-group-title">Preferências</div>
       <div class="opt-group">
         <div class="opt-item">
@@ -127,7 +80,7 @@
           <button type="button" class="sw-toggle" id="sw-gfx" role="switch" aria-checked="true" aria-label="Modo Gráfico"></button>
         </div>
         <div class="opt-item">
-          <div><strong>Botão flutuante de páginas</strong><small>Mostrar/ocultar popup no canto inferior esquerdo</small></div>
+          <div><strong>Botão flutuante de páginas</strong><small>Mostrar/ocultar menu no canto inferior esquerdo</small></div>
           <button type="button" class="sw-toggle" id="sw-nav" role="switch" aria-checked="true" aria-label="Botão flutuante de páginas"></button>
         </div>
         <div class="opt-item">
@@ -139,38 +92,96 @@
       <div class="opt-group-title">App & Atualização</div>
       <div class="opt-group">
         <div class="opt-item">
-          <div><strong>Atualizações do app</strong><small id="upd-status">Cache ativo · v3.16.0</small></div>
-          <button type="button" id="btn-check-upd" style="min-height:36px;padding:4px 10px;font-size:.82rem">Verificar</button>
+          <div><strong>Atualizações do app</strong><small id="upd-status">Cache ativo · v3.17.0</small></div>
+          <button type="button" id="btn-check-upd" class="btn-sm">Verificar</button>
         </div>
         <div class="opt-item">
           <div><strong>Instalar como App (PWA)</strong><small>Android: ⋮ → Tela inicial · iOS: Compartilhar</small></div>
-          <button type="button" id="btn-install" hidden style="min-height:36px;padding:4px 10px;font-size:.82rem">Instalar</button>
+          <button type="button" id="btn-install" class="btn-sm" hidden>Instalar</button>
         </div>
       </div>
       <p id="inst-msg" class="msg" role="status"></p>
 
-      <div class="row" hidden>
-        <button type="button" id="mg">Modo Gráfico</button>
-        <button type="button" id="ml">Modo Lite</button>
+      <div class="opt-group-title">Atalhos do Personagem</div>
+      <div class="opt-group">
+        <button type="button" class="opt-link-row" data-open-view="info">
+          <span><strong>📊 Atributos & Resistências</strong><small>Vida, defesas, atributos e resistências efetivas</small></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="opt-link-row" data-open-view="prog">
+          <span><strong>🏆 Progresso & Missões</strong><small>Resumo, ascendência, recompensas e histórico</small></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
       </div>
 
       <footer class="sys-footer">
-        <b>Exílio Companion v3.16.0</b> · 01/01/2027 · IA: Gema · PWA offline
+        <b>Exílio Companion v3.17.0</b> · 01/01/2027 · IA: Gema · PWA offline
       </footer>
     </div>
 
-    <div id="stab-data" hidden>
-      <div class="opt-group-title">Backup Local (.JSON)</div>
+    <div id="stab-connections" role="tabpanel" hidden>
+      <div class="opt-group-title">Fontes Conectadas & DBs</div>
+      <div class="hub-grid" id="conn-hub"></div>
+      <div class="row" style="margin-bottom:8px">
+        <button type="button" id="btn-sync-all">Sincronizar ativas</button>
+        <button type="button" id="btn-add-db">+ Adicionar DB</button>
+      </div>
+      <p id="cst" class="msg" role="status"></p>
+
+      <details class="opt-acc">
+        <summary>🔧 Gerenciar seletores das fontes</summary>
+        <div class="opt-acc-body" style="padding-top:8px">
+          <div id="conn-list"></div>
+        </div>
+      </details>
+
+      <div class="opt-group-title">Importação Externa (poe.ninja / PoB)</div>
+      <details class="opt-acc">
+        <summary id="h-sync">📋 Sincronizar código PoB</summary>
+        <div class="opt-acc-body">
+          <p class="mut" style="margin:8px 0 4px;font-size:.86rem">Cole o código do PoB copiado do poe.ninja para atualizar atributos, itens, gemas e árvore.</p>
+          <p style="margin:4px 0 8px"><a id="ninja-link" href="#" target="_blank" rel="noopener">Abrir o poe.ninja</a></p>
+          <input id="pob" autocomplete="off" placeholder="Cole o código do PoB aqui" style="width:100%">
+          <div class="row" style="margin-top:8px">
+            <button type="button" id="btn-parse-pob">Ler código PoB</button>
+            <button type="button" id="btn-clear-pob">Limpar</button>
+          </div>
+          <p id="fst" class="msg" role="status"></p>
+        </div>
+      </details>
+
+      <details class="opt-acc">
+        <summary>🏆 Importar recompensas do poe.ninja</summary>
+        <div class="opt-acc-body">
+          <p class="mut" style="margin:8px 0 4px;font-size:.86rem">Cole o texto da seção "Recompensas de missão" do poe.ninja para marcar os bônus concluídos.</p>
+          <textarea id="ninja-text" rows="2" style="width:100%;margin-top:4px" placeholder="Ex.: Relíquia do Clã do Sol, Tônico Venenoso do Véu..."></textarea>
+          <div class="row" style="margin-top:8px">
+            <button type="button" id="btn-parse-ninja">Reconhecer bônus</button>
+          </div>
+          <p id="nst" class="msg" role="status"></p>
+        </div>
+      </details>
+
+      <p class="opt-hint">Arquivos <b>.JSON</b> de backup ou personagem ficam centralizados na aba <button type="button" class="inline-link" data-jump-tab="data">💾 Dados</button>.</p>
+    </div>
+
+    <div id="stab-data" role="tabpanel" hidden>
+      <div class="opt-group-title">Backup & Arquivo .JSON</div>
       <div class="opt-group">
         <div class="opt-item">
-          <div><strong>Arquivo de backup</strong><small id="sync">Salvando offline neste aparelho</small></div>
+          <div><strong>Backup local (.JSON)</strong><small id="sync">Salvando offline neste aparelho</small></div>
           <div class="row" style="gap:6px">
-            <button type="button" id="btn-export" style="min-height:36px;padding:4px 10px;font-size:.82rem">Exportar</button>
-            <button type="button" id="btn-import" style="min-height:36px;padding:4px 10px;font-size:.82rem">Importar</button>
+            <button type="button" id="btn-export" class="btn-sm">Exportar</button>
+            <button type="button" id="btn-import" class="btn-sm">Importar</button>
             <input id="import-file" type="file" accept=".json,application/json" hidden>
           </div>
         </div>
       </div>
+      <div class="dropzone" id="json-drop">
+        <strong>Toque para escolher arquivo .JSON</strong><br>
+        <small class="mut">Aceita backup do Exílio Companion ou export de personagem</small>
+      </div>
+      <input id="quick-json-file" type="file" accept=".json,application/json" hidden>
       <p id="bkp-msg" class="msg" role="status"></p>
 
       <div class="opt-group-title">Histórico & Pontos Salvos</div>
@@ -196,73 +207,8 @@
       </div>
     </div>
 
-    <div id="stab-connections" hidden>
-      <div class="opt-group-title">Fontes Conectadas</div>
-      <div class="hub-grid" id="conn-hub"></div>
-      <div class="row" style="margin-bottom:8px">
-        <button type="button" id="btn-sync-all">Sincronizar ativas</button>
-        <button type="button" id="btn-add-db">+ Adicionar DB</button>
-      </div>
-      <p id="cst" class="msg" role="status"></p>
-
-      <details class="opt-acc">
-        <summary>🔧 Gerenciar seletores das fontes</summary>
-        <div class="opt-acc-body" style="padding-top:8px">
-          <div id="conn-list"></div>
-        </div>
-      </details>
-
-      <details class="opt-acc">
-        <summary>📂 Importar arquivo JSON</summary>
-        <div class="opt-acc-body">
-          <div class="dropzone" id="json-drop">
-            <strong>Toque para escolher .JSON</strong><br>
-            <small class="mut">Backup ou export de personagem</small>
-          </div>
-          <input id="quick-json-file" type="file" accept=".json,application/json" hidden>
-          <p id="jst" class="msg" role="status"></p>
-        </div>
-      </details>
-
-      <details class="opt-acc">
-        <summary id="h-sync">📋 Sincronizar código PoB</summary>
-        <div class="opt-acc-body">
-          <p style="margin:8px 0"><a id="ninja-link" href="#" target="_blank" rel="noopener">Abrir o poe.ninja</a></p>
-          <input id="pob" autocomplete="off" placeholder="Cole o código do PoB aqui" style="width:100%">
-          <div class="row" style="margin-top:8px">
-            <button type="button" id="btn-parse-pob">Ler código PoB</button>
-            <button type="button" id="btn-clear-pob">Limpar</button>
-          </div>
-          <p id="fst" class="msg" role="status"></p>
-        </div>
-      </details>
-
-      <details class="opt-acc">
-        <summary>🏆 Importar recompensas do poe.ninja</summary>
-        <div class="opt-acc-body">
-          <textarea id="ninja-text" rows="2" style="width:100%;margin-top:8px" placeholder="Cole o texto de recompensas do ninja..."></textarea>
-          <div class="row" style="margin-top:8px">
-            <button type="button" id="btn-parse-ninja">Reconhecer bônus</button>
-          </div>
-          <p id="nst" class="msg" role="status"></p>
-        </div>
-      </details>
-    </div>
-
-    <div id="stab-profile" hidden>
-      <div class="opt-group-title">Conta Google (Sync)</div>
-      <div class="opt-group" style="padding:12px">
-        <div class="opt-item" style="padding-top:0">
-          <div><strong id="g-user-lbl">Não conectado</strong><small id="g-user-sub">Apenas perfil + drive.appdata</small></div>
-          <button type="button" id="btn-google-login" style="min-height:36px;padding:4px 12px;font-size:.82rem">Conectar</button>
-        </div>
-        <div class="field" style="margin-top:8px">
-          <label for="g-client-id">Google Client ID (opcional)</label>
-          <input id="g-client-id" placeholder="Cole seu Client ID do Google Cloud">
-        </div>
-      </div>
-
-      <div class="opt-group-title">Personagem</div>
+    <div id="stab-profile" role="tabpanel" hidden>
+      <div class="opt-group-title">Personagem & Resistências</div>
       <div class="opt-group" style="padding:12px">
         <div class="stack">
           <div class="field">
@@ -276,12 +222,26 @@
           <div class="field">
             <label for="prof-pen">Penalidade de resistências (%)</label>
             <input id="prof-pen" type="number" min="-100" max="0" step="10" placeholder="0">
+            <small class="mut">Ajuste manual aplicado aos anéis de resistência do HUD (ex.: 0, -10, -20...).</small>
           </div>
           <div class="row">
             <button type="button" id="save-profile">Salvar perfil</button>
           </div>
         </div>
         <p id="pst" class="msg" role="status"></p>
+      </div>
+
+      <div class="opt-group-title">Conta Google (Sync)</div>
+      <div class="opt-group" style="padding:12px">
+        <div class="opt-item" style="padding-top:0">
+          <div><strong id="g-user-lbl">Não conectado</strong><small id="g-user-sub">Apenas perfil + drive.appdata</small></div>
+          <button type="button" id="btn-google-login" class="btn-sm">Conectar</button>
+        </div>
+        <div class="field" style="margin-top:8px">
+          <label for="g-client-id">Google Client ID (opcional)</label>
+          <input id="g-client-id" placeholder="Cole seu Client ID do Google Cloud">
+        </div>
+        <p id="g-msg" class="msg" role="status"></p>
       </div>
     </div>
   </div>
@@ -318,7 +278,6 @@
       <button type="button" id="ai-send">Enviar</button>
     </div>
   </div>
-</div>
 
 <script src="./app.js" defer></script>
 </body>

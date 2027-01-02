@@ -573,9 +573,13 @@ const UI = {
     ["options","connections","data","profile"].forEach(k => {
       $("stab-" + k).hidden = k !== tab;
       const btn = $("sys-tabs").querySelector(`[data-stab="${k}"]`);
-      if (btn) btn.setAttribute("aria-pressed", String(k === tab));
+      if (btn) {
+        btn.setAttribute("aria-pressed", String(k === tab));
+        btn.setAttribute("aria-selected", String(k === tab));
+      }
     });
-    if (tab === "profile") { if ($("g-client-id")) $("g-client-id").value = localStorage.getItem("exilio_g_client_id") || "";
+    if (tab === "profile") {
+      if ($("g-client-id")) $("g-client-id").value = localStorage.getItem("exilio_g_client_id") || "";
       const p = Store.getProfile();
       $("prof-name").value = p.name;
       $("prof-url").value = p.ninjaUrl;
@@ -586,7 +590,7 @@ const UI = {
 
   show(v) {
     this.view = v;
-    const isOpt = ["sync","prog","info","sys"].includes(v);
+    const isOpt = ["prog","info","sys"].includes(v);
     const navFab = $("nav-fab");
     const navEl = $("nav");
     const showNavBtn = Store.state.showNav !== false;
@@ -615,10 +619,10 @@ const UI = {
     $("gems").hidden = v !== "gems";
     $("buy").hidden = v !== "buy";
     $("p-tree").hidden = v !== "tree";
-    ["sync","prog","info","sys"].forEach(k => $("p-" + k).hidden = (v === "sys" ? false : v !== k));
-    if (v !== "sys") $("p-sys").hidden = true;
+    ["prog","info","sys"].forEach(k => $("p-" + k).hidden = v !== k);
 
     if (v === "sys") this.showSysTab(this.sysTab || "options");
+    window.scrollTo(0, 0);
   },
 
   renderConnections() {
@@ -692,6 +696,7 @@ const UI = {
     }).join("");
 
     $("p-prog").innerHTML =
+      `<div class="subpage-head"><button type="button" class="btn-back" data-go-home aria-label="Voltar ao HUD">← HUD</button><h2>🏆 Progresso</h2></div>` +
       `<section><h2>${esc(t("progSummary"))}</h2>` +
       `<div class="tiles">${this.tile("flag", c.nivel, t("level"))}${this.tile("star", c.passivas, t("passives"))}${this.tile("jewel", c.gemas && c.gemas.length, t("skills"))}${this.tile("body", c.itens && qArr.length, t("items"))}${this.tile("amu", c.itens && qArr.filter(x => x.r === "UNIQUE").length, t("uniques"))}</div>` +
       `</section>` +
@@ -723,8 +728,6 @@ const UI = {
     $("flag-btn").textContent = t("flag");
     $("lang-pt").setAttribute("aria-pressed", String((Store.state.lang || "pt") === "pt"));
     $("lang-en").setAttribute("aria-pressed", String(Store.state.lang === "en"));
-    $("mg").setAttribute("aria-pressed", String(!Store.state.lite));
-    $("ml").setAttribute("aria-pressed", String(!!Store.state.lite));
     if ($("sw-gfx")) $("sw-gfx").setAttribute("aria-checked", String(!Store.state.lite));
     if ($("sw-nav")) $("sw-nav").setAttribute("aria-checked", String(Store.state.showNav !== false));
     if ($("sw-pt")) $("sw-pt").setAttribute("aria-checked", String(Store.state.translateItems !== false));
@@ -791,13 +794,29 @@ const UI = {
     this.renderGems(c);
     this.renderProgress(c, it);
 
+    const resRows = [
+      ["Fogo", c.fogo, eff(c.fogo), "#e2664a", 75],
+      ["Gelo", c.gelo, eff(c.gelo), "#5aa9e6", 75],
+      ["Raio", c.raio, eff(c.raio), "#e8c14a", 75],
+      ["Caos", c.caos, eff(c.caos), "#b56ad8", 30]
+    ];
     $("p-info").innerHTML =
+      `<div class="subpage-head"><button type="button" class="btn-back" data-go-home aria-label="Voltar ao HUD">← HUD</button><h2>📊 Atributos</h2></div>` +
       `<section><h2>${esc(t("infoTitle"))}</h2><div class="tiles">` +
       [["user",c.classe||"Assassin","Classe"],["flag",c.nivel,t("level")],["heart",c.vida,t("life")],
        ["drop",c.mana,"Mana"],["shield",c.escudo,"Escudo"],["boot",c.evasao,t("evasion")],
        ["body",c.armadura,"Armadura"],["glove",c.forca,"Força"],["wp",c.destreza,"Destreza"],
        ["star",c.intel,"Inteligência"],["charm",c.espirito,"Espírito"]].map(a => this.tile(...a)).join("") +
-      `</div></section>`;
+      `</div></section>` +
+      `<section><h2>Resistências <span class="badge">Penalidade: ${esc(pen)}%</span></h2>` +
+      `<div class="res-grid">${resRows.map(([n, raw, finalVal, col, cap]) =>
+        `<div class="res-card ${finalVal !== null && finalVal < cap ? "bad" : ""}" style="--c:${col}">` +
+        `<b>${finalVal !== null ? esc(finalVal) + "%" : "–"}</b>` +
+        `<small>${esc(n)} · Base ${raw !== null && raw !== undefined ? esc(raw) + "%" : "–"} · Meta ${cap}%</small>` +
+        `</div>`
+      ).join("")}</div>` +
+      `<p class="opt-hint">Ajuste a penalidade na aba <button type="button" class="inline-link" data-open-view="sys" data-open-tab="profile">👤 Conta</button>.</p>` +
+      `</section>`;
 
     $("undo").disabled = !Store.state.u.length;
     $("redo").disabled = !Store.state.r.length;
@@ -975,17 +994,32 @@ const UI = {
         $("nav").hidden = true;
         if ($("nav-fab")) $("nav-fab").setAttribute("aria-expanded", "false");
       }
+      const goHome = e.target.closest("[data-go-home]");
+      if (goHome) { this.show(""); return; }
+      const openView = e.target.closest("[data-open-view]");
+      if (openView) {
+        if (openView.dataset.openTab) this.sysTab = openView.dataset.openTab;
+        this.show(openView.dataset.openView);
+        return;
+      }
+      const jumpTab = e.target.closest("[data-jump-tab]");
+      if (jumpTab) {
+        this.sysTab = jumpTab.dataset.jumpTab;
+        this.showSysTab(this.sysTab);
+      }
     });
     $("menu-pop").onclick = e => {
       const b = e.target.closest("[data-m]");
       if (!b) return;
       const m = b.dataset.m;
       if (m === "profile") { this.sysTab = "profile"; this.show("sys"); }
+      else if (m === "connections") { this.sysTab = "connections"; this.show("sys"); }
       else if (m === "options") { this.sysTab = "options"; this.show("sys"); }
+      else if (m === "info") { this.show("info"); }
+      else if (m === "prog") { this.show("prog"); }
       else if (m === "exit") {
         $("menu-pop").hidden = true;
         this.show("");
-        this.setMsg("sync", "Sessão encerrada na tela principal.", "warn");
       }
     };
     $("sys-tabs").onclick = e => {
@@ -1067,7 +1101,7 @@ const UI = {
       });
     };
 
-    // Upload JSON rápido / drag & drop
+    // Upload JSON centralizado na aba Dados / drag & drop
     const dz = $("json-drop");
     dz.onclick = () => $("quick-json-file").click();
     dz.ondragover = e => { e.preventDefault(); dz.style.borderColor = "var(--gold)"; };
@@ -1075,11 +1109,11 @@ const UI = {
     dz.ondrop = e => {
       e.preventDefault(); dz.style.borderColor = "";
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) this.handleJsonFile(f, "jst");
+      if (f) this.handleJsonFile(f, "bkp-msg");
     };
     $("quick-json-file").onchange = e => {
       const f = e.target.files && e.target.files[0];
-      this.handleJsonFile(f, "jst").then(() => { e.target.value = ""; });
+      this.handleJsonFile(f, "bkp-msg").then(() => { e.target.value = ""; });
     };
 
     $("pob").oninput = e => { if (e.target.value.length > 200) this.readPoB(e.target.value); };
@@ -1092,7 +1126,7 @@ const UI = {
       Store.change(d => { d.quests = updated; });
       this.setMsg("nst", matched ? `${matched} recompensa(s) reconhecida(s) e marcada(s)!` : "Nenhuma recompensa reconhecida no texto.", matched ? "ok" : "warn");
     };
-        $("btn-check-upd").onclick = async () => {
+    $("btn-check-upd").onclick = async () => {
       this.setMsg("inst-msg", "Verificando nova versão...", "");
       if (!("serviceWorker" in navigator)) {
         this.setMsg("inst-msg", "Service Worker indisponível neste navegador.", "warn");
@@ -1109,7 +1143,7 @@ const UI = {
             return;
           }
         }
-        this.setMsg("inst-msg", "Você já está na versão mais recente (v3.16.0).", "ok");
+        this.setMsg("inst-msg", "Você já está na versão mais recente (v3.17.0).", "ok");
       } catch {
         this.setMsg("inst-msg", "Não foi possível verificar agora (modo offline).", "warn");
       }
@@ -1117,10 +1151,12 @@ const UI = {
     $("btn-google-login").onclick = () => {
       const cid = ($("g-client-id").value || "").trim();
       if (!cid) {
-        this.setMsg("drive-msg", "Informe um Client ID do Google Cloud para ativar o OAuth2.", "warn");
+        this.setMsg("g-msg", "Informe um Client ID do Google Cloud para ativar o OAuth2.", "warn");
+        this.setMsg("drive-msg", "Informe um Client ID do Google Cloud na aba Conta.", "warn");
         return;
       }
       localStorage.setItem("exilio_g_client_id", cid);
+      this.setMsg("g-msg", "Client ID salvo localmente. Integração OAuth2 pronta para o próximo passo.", "ok");
       this.setMsg("drive-msg", "Client ID salvo localmente. Integração OAuth2 pronta para o próximo passo.", "ok");
     };
     $("save-profile").onclick = () => {
@@ -1128,10 +1164,8 @@ const UI = {
       const ninjaUrl = $("prof-url").value.trim() || DEFAULT_PROFILE.ninjaUrl;
       const pen = parseInt($("prof-pen").value, 10);
       Store.change(d => { d.profile = { name, ninjaUrl, resPenalty: Number.isFinite(pen) ? clamp(pen, -100, 0) : 0 }; });
-      this.setMsg("fst", "Perfil salvo!", "ok");
+      this.setMsg("pst", "Perfil salvo!", "ok");
     };
-    $("mg").onclick = () => { Store.state.lite = false; Store.saveLocal(); this.render(); };
-    $("ml").onclick = () => { Store.state.lite = true; Store.saveLocal(); this.render(); };
     $("undo").onclick = () => { if (!Store.state.u.length) return; Store.state.r.push(copy(Store.state.d)); Store.state.d = Store.state.u.pop(); Store.saveLocal(); this.render(); };
     $("redo").onclick = () => { if (!Store.state.r.length) return; Store.state.u.push(copy(Store.state.d)); Store.state.d = Store.state.r.pop(); Store.saveLocal(); this.render(); };
     $("save").onclick = () => { Store.state.p = [{ n: new Date().toLocaleString("pt-BR"), d: copy(Store.state.d) }, ...(Store.state.p || [])].slice(0, 5); Store.saveLocal(); this.render(); };
