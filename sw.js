@@ -1,4 +1,4 @@
-const CACHE = "exilio-companion-v3.17";
+const CACHE = "exilio-companion-v3.18";
 const ASSETS = [
   "./",
   "./index.html",
