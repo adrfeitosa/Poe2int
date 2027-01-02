@@ -1,5 +1,5 @@
 import { downloadTextFile } from "../services/filter-gen";
-import { orio } from "../services/orio";
+import { AI_PROVIDERS, orio } from "../services/orio";
 import { store } from "../services/store";
 import type { ActionLink, OrioDownload } from "../types";
 import { byId, esc, toast } from "./dom";
@@ -26,7 +26,7 @@ export function mountOrioModal(): OrioModalController {
     return { open: () => {}, toggle: () => {}, close: () => {}, syncConfig: () => {} };
   }
 
-  let useGemini = store.state.orio.defaultMode === "gemini";
+  let useExternalAi = store.state.orio.defaultMode === "gemini";
   let lastFocusedShown = "";
   let busy = false;
 
@@ -40,7 +40,7 @@ export function mountOrioModal(): OrioModalController {
         <small id="orio-mode-lbl" class="ai-sub">Inteligência PoE2</small>
       </div>
       <div class="row" style="gap:4px">
-        <button type="button" id="orio-mode-btn" class="btn-xs">Gemini IA</button>
+        <button type="button" id="orio-mode-btn" class="btn-xs">IA Externa</button>
         <button type="button" id="orio-clear-btn" class="btn-xs" title="Limpar conversa">🗑</button>
         <button type="button" id="orio-close-btn" class="btn-xs" aria-label="Fechar Orio">✕</button>
       </div>
@@ -52,7 +52,7 @@ export function mountOrioModal(): OrioModalController {
       <button type="button" data-orio-preset="res">🛡️ Resist.</button>
     </div>
     <div class="ai-key-row" id="orio-key-wrap" hidden>
-      <input id="orio-key" type="password" autocomplete="off" placeholder="Chave Gemini API (veja Opções → Agente)">
+      <input id="orio-key" type="password" autocomplete="off" placeholder="Chave API (veja Opções → Agente)">
       <button type="button" id="orio-key-save" class="btn-xs">Usar</button>
     </div>
     <div class="ai-log" id="orio-log" aria-live="polite"></div>
@@ -66,15 +66,19 @@ export function mountOrioModal(): OrioModalController {
     const modeBtn = byId("orio-mode-btn");
     const modeLbl = byId("orio-mode-lbl");
     const keyWrap = byId("orio-key-wrap");
+    const keyInp = byId<HTMLInputElement>("orio-key");
     const focusBadge = byId("orio-focus-badge");
+    const active = orio.getActiveProvider();
+    const meta = AI_PROVIDERS[active];
     const f = orio.getFocusedSkill();
     if (focusBadge) {
       focusBadge.hidden = !f;
       focusBadge.textContent = f ? f.name : "";
     }
-    if (modeBtn) modeBtn.textContent = useGemini ? "Local" : "Gemini IA";
-    if (modeLbl) modeLbl.textContent = useGemini ? "Gemini + DB local" : "Especialista local · DB PoE2";
-    if (keyWrap) keyWrap.hidden = !useGemini;
+    if (modeBtn) modeBtn.textContent = useExternalAi ? "Local" : meta.short;
+    if (modeLbl) modeLbl.textContent = useExternalAi ? `${meta.short} + DB local` : "Especialista local · DB PoE2";
+    if (keyWrap) keyWrap.hidden = !useExternalAi || active === "proxy" || orio.hasProviderKey(active);
+    if (keyInp) keyInp.placeholder = `Chave ${meta.short} (${meta.keyPlaceholder || "API key"})`;
   };
 
   const renderReplyExtras = (container: HTMLElement, rawText: string, links?: ActionLink[], downloadFile?: OrioDownload): void => {
@@ -144,11 +148,12 @@ export function mountOrioModal(): OrioModalController {
     busy = true;
     try {
       append("user", clean);
-      const placeholder = useGemini && orio.getSessionKey()
+      const hasAnyAi = orio.listConfiguredProviders().length > 0;
+      const placeholder = useExternalAi && hasAnyAi
         ? append("orio", "Orio está analisando...")
         : null;
       if (placeholder) placeholder.classList.add("typing");
-      const reply = await orio.ask(clean, preset, "budget", "auto", useGemini);
+      const reply = await orio.ask(clean, preset, "budget", "auto", useExternalAi);
       if (placeholder) {
         placeholder.classList.remove("typing");
         placeholder.innerHTML = "";
@@ -210,15 +215,18 @@ export function mountOrioModal(): OrioModalController {
       return;
     }
     if (target.id === "orio-mode-btn") {
-      useGemini = !useGemini;
+      useExternalAi = !useExternalAi;
       syncConfig();
-      if (useGemini) byId<HTMLInputElement>("orio-key")!.value = orio.getSessionKey();
+      const active = orio.getActiveProvider();
+      if (useExternalAi && active !== "proxy") byId<HTMLInputElement>("orio-key")!.value = orio.getProviderKey(active);
       return;
     }
     if (target.id === "orio-key-save") {
+      const active = orio.getActiveProvider();
       const k = byId<HTMLInputElement>("orio-key")?.value ?? "";
-      orio.setSessionKey(k);
-      append("orio", k.trim() ? "**Chave salva!** Gemini ativo." : "Chave limpa; modo local ativo.");
+      orio.setProviderKey(active, k);
+      syncConfig();
+      append("orio", k.trim() ? `**Chave ${AI_PROVIDERS[active].short} salva!**` : "Chave limpa; modo local ativo.");
       return;
     }
     const pBtn = target.closest<HTMLElement>("[data-orio-preset]");
@@ -249,7 +257,7 @@ export function mountOrioModal(): OrioModalController {
   syncConfig();
 
   const open = (preset?: string): void => {
-    useGemini = store.state.orio.defaultMode === "gemini";
+    useExternalAi = store.state.orio.defaultMode === "gemini";
     syncConfig();
     modal.hidden = false;
     byId("nav")!.hidden = true;

@@ -1,7 +1,7 @@
 import { computeCampaignSummary, formatActLabel } from "../data/campaign";
 import { formatCompactNumber, translateGemName } from "../data/i18n";
 import { DEFAULT_LEAGUE } from "../data/slots";
-import type { BudgetTier, CharacterStats, GoalPreset, ItemData, OrioMessage, OrioReply } from "../types";
+import type { AiProviderId, BudgetTier, CharacterStats, GoalPreset, ItemData, OrioMessage, OrioReply } from "../types";
 import { convertCurrency, CURRENCY_META, DEFAULT_ECONOMY_RATES, DEFAULT_FARM_EX_PER_HOUR, estimateItemValue, fetchNinjaEconomyRates, formatCurrencyAmount, formatExWithDiv, formatFarmTime, parseCurrencyQuery } from "./economy";
 import { generateBuildFilter } from "./filter-gen";
 import { recommendBasesForSlot, searchKnowledge } from "./knowledge";
@@ -97,6 +97,102 @@ export const TRADE_CATEGORIES: Record<string, string> = {
 };
 
 const ORIO_KEY_STORAGE = "exilio_orio_gemini_key";
+
+export interface AiProviderMeta {
+  id: AiProviderId;
+  label: string;
+  short: string;
+  defaultModel: string;
+  keyUrl: string;
+  keyPlaceholder: string;
+  endpoint?: string;
+  freeTierHint: string;
+}
+
+export const AI_PROVIDER_ORDER: AiProviderId[] = [
+  "gemini",
+  "groq",
+  "openrouter",
+  "openai",
+  "deepseek",
+  "anthropic",
+  "proxy"
+];
+
+export const AI_PROVIDERS: Record<AiProviderId, AiProviderMeta> = {
+  gemini: {
+    id: "gemini",
+    label: "Gemini IA (Google)",
+    short: "Gemini",
+    defaultModel: "gemini-helium",
+    keyUrl: "https://aistudio.google.com/apikey",
+    keyPlaceholder: "AIza...",
+    freeTierHint: "Function Calling + Busca Web"
+  },
+  groq: {
+    id: "groq",
+    label: "Groq (Llama ultra-rápido)",
+    short: "Groq",
+    defaultModel: "llama-3.3-70b-versatile",
+    keyUrl: "https://console.groq.com/keys",
+    keyPlaceholder: "gsk_...",
+    endpoint: "https://api.groq.com/openai/v1/chat/completions",
+    freeTierHint: "Plano grátis rápido"
+  },
+  openrouter: {
+    id: "openrouter",
+    label: "OpenRouter (multi-modelos)",
+    short: "OpenRouter",
+    defaultModel: "meta-llama/llama-3.3-70b-instruct:free",
+    keyUrl: "https://openrouter.ai/keys",
+    keyPlaceholder: "sk-or-...",
+    endpoint: "https://openrouter.ai/api/v1/chat/completions",
+    freeTierHint: "Modelos grátis e pagos"
+  },
+  openai: {
+    id: "openai",
+    label: "OpenAI (ChatGPT)",
+    short: "OpenAI",
+    defaultModel: "gpt-4o-mini",
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyPlaceholder: "sk-...",
+    endpoint: "https://api.openai.com/v1/chat/completions",
+    freeTierHint: "Requer saldo OpenAI"
+  },
+  deepseek: {
+    id: "deepseek",
+    label: "DeepSeek",
+    short: "DeepSeek",
+    defaultModel: "deepseek-chat",
+    keyUrl: "https://platform.deepseek.com/api_keys",
+    keyPlaceholder: "sk-...",
+    endpoint: "https://api.deepseek.com/chat/completions",
+    freeTierHint: "Custo muito baixo"
+  },
+  anthropic: {
+    id: "anthropic",
+    label: "Claude (Anthropic)",
+    short: "Claude",
+    defaultModel: "claude-3-5-sonnet-latest",
+    keyUrl: "https://console.anthropic.com/settings/keys",
+    keyPlaceholder: "sk-ant-...",
+    endpoint: "https://api.anthropic.com/v1/messages",
+    freeTierHint: "Requer saldo Anthropic"
+  },
+  proxy: {
+    id: "proxy",
+    label: "Proxy Exílio (sem chave no APK)",
+    short: "Proxy",
+    defaultModel: "auto",
+    keyUrl: "",
+    keyPlaceholder: "",
+    freeTierHint: "Suas chaves ficam escondidas no Cloudflare Worker"
+  }
+};
+
+function storageKeyForProvider(provider: AiProviderId): string {
+  return provider === "gemini" ? ORIO_KEY_STORAGE : `exilio_orio_key_${provider}`;
+}
 
 function sumMatches(text: string, re: RegExp): number {
   const globalRe = new RegExp(re.source, "gi");
@@ -502,45 +598,127 @@ export class OrioEngine {
     return this.focusedSkill;
   }
 
+  getActiveProvider(): AiProviderId {
+    const p = store.state.orio.provider;
+    return p && AI_PROVIDERS[p] ? p : "gemini";
+  }
+
+  getProviderModel(provider: AiProviderId): string {
+    const override = store.state.orio.providerModels?.[provider]?.trim();
+    return override || AI_PROVIDERS[provider].defaultModel;
+  }
+
+  getProviderKey(provider: AiProviderId): string {
+    if (provider === "proxy") return (store.state.orio.proxyUrl || "").trim();
+    const sk = storageKeyForProvider(provider);
+    try {
+      const ls = typeof localStorage !== "undefined" ? (localStorage.getItem(sk) ?? "") : "";
+      const ss = typeof sessionStorage !== "undefined" ? (sessionStorage.getItem(sk) ?? "") : "";
+      return (ls || ss).trim();
+    } catch {
+      return "";
+    }
+  }
+
+  setProviderKey(provider: AiProviderId, value: string): void {
+    const clean = value.trim();
+    if (provider === "proxy") {
+      store.setState(s => { s.orio.proxyUrl = clean; });
+      return;
+    }
+    const sk = storageKeyForProvider(provider);
+    try {
+      if (!clean) {
+        sessionStorage.removeItem(sk);
+        localStorage.removeItem(sk);
+        return;
+      }
+      if (store.state.orio.persistKey) {
+        localStorage.setItem(sk, clean);
+        sessionStorage.removeItem(sk);
+      } else {
+        sessionStorage.setItem(sk, clean);
+        localStorage.removeItem(sk);
+      }
+    } catch {
+      // Ignora em ambiente sem storage
+    }
+  }
+
+  hasProviderKey(provider: AiProviderId): boolean {
+    const val = this.getProviderKey(provider);
+    if (provider === "proxy") return /^https?:\/\/.+/i.test(val);
+    return val.length >= 10;
+  }
+
+  listConfiguredProviders(): AiProviderId[] {
+    return AI_PROVIDER_ORDER.filter(p => this.hasProviderKey(p));
+  }
+
   getSessionKey(): string {
-    const ls = localStorage.getItem(ORIO_KEY_STORAGE) ?? "";
-    const ss = sessionStorage.getItem(ORIO_KEY_STORAGE) ?? "";
-    return (ls || ss).trim();
+    return this.getProviderKey("gemini");
   }
 
   setSessionKey(key: string): void {
-    const clean = key.trim();
-    if (!clean) {
-      sessionStorage.removeItem(ORIO_KEY_STORAGE);
-      localStorage.removeItem(ORIO_KEY_STORAGE);
-      return;
-    }
-    if (store.state.orio.persistKey) {
-      localStorage.setItem(ORIO_KEY_STORAGE, clean);
-      sessionStorage.removeItem(ORIO_KEY_STORAGE);
-    } else {
-      sessionStorage.setItem(ORIO_KEY_STORAGE, clean);
-      localStorage.removeItem(ORIO_KEY_STORAGE);
-    }
+    this.setProviderKey("gemini", key);
   }
 
   hasSessionKey(): boolean {
-    return this.getSessionKey().length >= 10;
+    return this.hasProviderKey("gemini");
+  }
+
+  async testProviderKey(provider: AiProviderId, candidate?: string, modelOverride?: string): Promise<{ ok: boolean; message: string }> {
+    const val = (candidate ?? this.getProviderKey(provider)).trim();
+    if (!val) {
+      return { ok: false, message: provider === "proxy" ? "Informe a URL do Proxy Worker primeiro." : `Informe uma chave ${AI_PROVIDERS[provider].short} primeiro.` };
+    }
+    const model = (modelOverride || this.getProviderModel(provider)).trim();
+    try {
+      if (provider === "proxy") {
+        if (!/^https?:\/\/.+/i.test(val)) return { ok: false, message: "URL inválida (use https://...)." };
+        const res = await fetch(val, { method: "GET" });
+        if (res.ok) return { ok: true, message: "Proxy Exílio online e respondendo!" };
+        return { ok: false, message: `Proxy respondeu HTTP ${res.status}.` };
+      }
+      if (provider === "gemini") {
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
+          headers: { "x-goog-api-key": val }
+        });
+        if (res.ok) return { ok: true, message: "Chave Gemini válida e conectada!" };
+        const body = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        return { ok: false, message: body?.error?.message || `Chave recusada (HTTP ${res.status}).` };
+      }
+      if (provider === "anthropic") {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": val,
+            "anthropic-version": "2023-06-01",
+            "anthropic-dangerous-direct-browser-access": "true"
+          },
+          body: JSON.stringify({ model, max_tokens: 4, messages: [{ role: "user", content: "ok" }] })
+        });
+        if (res.ok) return { ok: true, message: `Claude (${model}) conectado!` };
+        const body = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        return { ok: false, message: body?.error?.message || `Claude recusou (HTTP ${res.status}).` };
+      }
+      const endpoint = AI_PROVIDERS[provider].endpoint!;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${val}` },
+        body: JSON.stringify({ model, max_tokens: 4, messages: [{ role: "user", content: "ok" }] })
+      });
+      if (res.ok) return { ok: true, message: `${AI_PROVIDERS[provider].short} (${model}) conectado!` };
+      const body = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+      return { ok: false, message: body?.error?.message || `${AI_PROVIDERS[provider].short} recusou (HTTP ${res.status}).` };
+    } catch {
+      return { ok: false, message: `Sem conexão para validar ${AI_PROVIDERS[provider].short} agora.` };
+    }
   }
 
   async testGeminiKey(candidate?: string): Promise<{ ok: boolean; message: string }> {
-    const key = (candidate ?? this.getSessionKey()).trim();
-    if (!key) return { ok: false, message: "Informe uma chave Gemini API primeiro." };
-    try {
-      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
-        headers: { "x-goog-api-key": key }
-      });
-      if (res.ok) return { ok: true, message: "Chave Gemini válida e conectada!" };
-      const body = await res.json().catch(() => null) as { error?: { message?: string } } | null;
-      return { ok: false, message: body?.error?.message || `Chave recusada (HTTP ${res.status}).` };
-    } catch {
-      return { ok: false, message: "Sem conexão para validar a chave agora." };
-    }
+    return this.testProviderKey("gemini", candidate);
   }
 
   formatEconomyReply(query?: string): OrioReply {
@@ -995,7 +1173,124 @@ export class OrioEngine {
     }
   }
 
-  async ask(prompt: string, preset: string | null, budget: BudgetTier, slotReq: string, useGemini: boolean): Promise<OrioReply> {
+  private async callGeminiProvider(key: string, model: string, systemInstruction: string, userInput: string, budget: BudgetTier): Promise<string> {
+    const tools = [...this.getToolDeclarations(), { type: "google_search" }];
+    const endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions";
+    const callGemini = async (payload: Record<string, unknown>) => {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json() as {
+        id?: string;
+        error?: { message?: string };
+        output_text?: string;
+        steps?: Array<{
+          type?: string;
+          id?: string;
+          name?: string;
+          arguments?: Record<string, unknown>;
+          content?: Array<{ type?: string; text?: string }>;
+        }>;
+      };
+      if (!res.ok) throw new Error(json.error?.message || `HTTP ${res.status}`);
+      return json;
+    };
+
+    let data = await callGemini({ model, system_instruction: systemInstruction, tools, input: userInput });
+    for (let round = 0; round < 3; round++) {
+      const fcSteps = (data.steps ?? []).filter(s => s.type === "function_call" && s.id && s.name);
+      if (!fcSteps.length || !data.id) break;
+      const toolResults = fcSteps.map(fc => ({
+        type: "function_result",
+        call_id: fc.id,
+        name: fc.name,
+        result: this.executeLocalTool(fc.name!, fc.arguments ?? {}, budget)
+      }));
+      data = await callGemini({
+        model,
+        previous_interaction_id: data.id,
+        system_instruction: systemInstruction,
+        tools,
+        input: toolResults
+      });
+    }
+    for (let i = (data.steps?.length ?? 0) - 1; i >= 0; i--) {
+      const step = data.steps?.[i];
+      if (step?.type === "model_output") {
+        const joined = (step.content ?? []).filter(p => p.type === "text" && p.text).map(p => p.text!).join("\n");
+        if (joined) return joined;
+      }
+    }
+    return data.output_text ?? "";
+  }
+
+  private async callOpenAiCompatProvider(provider: AiProviderId, key: string, model: string, systemInstruction: string, userInput: string): Promise<string> {
+    const endpoint = AI_PROVIDERS[provider].endpoint!;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${key}`
+    };
+    if (provider === "openrouter") {
+      headers["X-Title"] = "Exilio PoE2";
+    }
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model,
+        temperature: 0.4,
+        messages: [
+          { role: "system", content: systemInstruction },
+          { role: "user", content: userInput }
+        ]
+      })
+    });
+    const json = await res.json().catch(() => ({})) as {
+      error?: { message?: string };
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    if (!res.ok) throw new Error(json.error?.message || `HTTP ${res.status}`);
+    return json.choices?.[0]?.message?.content?.trim() ?? "";
+  }
+
+  private async callAnthropicProvider(key: string, model: string, systemInstruction: string, userInput: string): Promise<string> {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 900,
+        system: systemInstruction,
+        messages: [{ role: "user", content: userInput }]
+      })
+    });
+    const json = await res.json().catch(() => ({})) as {
+      error?: { message?: string };
+      content?: Array<{ type?: string; text?: string }>;
+    };
+    if (!res.ok) throw new Error(json.error?.message || `HTTP ${res.status}`);
+    return (json.content ?? []).filter(c => c.type === "text" && c.text).map(c => c.text!).join("\n").trim();
+  }
+
+  private async callProxyProvider(proxyUrl: string, model: string, systemInstruction: string, userInput: string): Promise<{ text: string; usedProvider?: string }> {
+    const res = await fetch(proxyUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, system: systemInstruction, input: userInput })
+    });
+    const json = await res.json().catch(() => ({})) as { text?: string; provider?: string; error?: string };
+    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+    return { text: (json.text ?? "").trim(), usedProvider: json.provider };
+  }
+
+  async ask(prompt: string, preset: string | null, budget: BudgetTier, slotReq: string, useExternalAi: boolean): Promise<OrioReply> {
     this.history.push({ role: "user", text: prompt, at: Date.now() });
 
     if (!preset && looksLikePastedItem(prompt)) {
@@ -1008,12 +1303,20 @@ export class OrioEngine {
     if (intent === "upgrades" || intent === "economy" || intent === "res") {
       await this.refreshEconomyIfStale();
     }
-    const key = this.getSessionKey();
 
-    if (intent === "filter" || !useGemini || !key) {
+    const active = this.getActiveProvider();
+    const configured = this.listConfiguredProviders();
+    const chain: AiProviderId[] = useExternalAi
+      ? [
+          ...(this.hasProviderKey(active) ? [active] : []),
+          ...(store.state.orio.fallbackEnabled ? configured.filter(p => p !== active) : [])
+        ]
+      : [];
+
+    if (intent === "filter" || !useExternalAi || !chain.length) {
       const reply = this.localReply(intent, budget, slotReq, prompt);
-      if (useGemini && !key && intent !== "filter") {
-        reply.text += "\n\n(Configure sua chave Gemini em **Opções → Agente** ou acima para ativar IA + ferramentas.)";
+      if (useExternalAi && !chain.length && intent !== "filter") {
+        reply.text += "\n\n(Configure uma chave de IA ou Proxy Exílio em **Opções → Agente**.)";
       }
       this.history.push({ role: "orio", text: reply.text, links: reply.links, downloadFile: reply.downloadFile, at: Date.now() });
       return reply;
@@ -1043,81 +1346,40 @@ export class OrioEngine {
       `Histórico recente:\n${recent}`
     ].join("\n\n");
 
-    const tools = [...this.getToolDeclarations(), { type: "google_search" }];
-
-    try {
-      const endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions";
-      const callGemini = async (payload: Record<string, unknown>) => {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify(payload)
-        });
-        const json = await res.json() as {
-          id?: string;
-          status?: string;
-          error?: { message?: string };
-          output_text?: string;
-          steps?: Array<{
-            type?: string;
-            id?: string;
-            name?: string;
-            arguments?: Record<string, unknown>;
-            content?: Array<{ type?: string; text?: string }>;
-          }>;
-        };
-        if (!res.ok) throw new Error(json.error?.message || "Erro na API Gemini.");
-        return json;
-      };
-
-      let data = await callGemini({
-        model: "gemini-helium",
-        system_instruction: systemInstruction,
-        tools,
-        input: userInput
-      });
-
-      // Loop de Function Calling (até 3 rodadas)
-      for (let round = 0; round < 3; round++) {
-        const fcSteps = (data.steps ?? []).filter(s => s.type === "function_call" && s.id && s.name);
-        if (!fcSteps.length || !data.id) break;
-        const toolResults = fcSteps.map(fc => ({
-          type: "function_result",
-          call_id: fc.id,
-          name: fc.name,
-          result: this.executeLocalTool(fc.name!, fc.arguments ?? {}, budget)
-        }));
-        data = await callGemini({
-          model: "gemini-helium",
-          previous_interaction_id: data.id,
-          system_instruction: systemInstruction,
-          tools,
-          input: toolResults
-        });
-      }
-
-      let outText = "";
-      for (let i = (data.steps?.length ?? 0) - 1; i >= 0; i--) {
-        const step = data.steps?.[i];
-        if (step?.type === "model_output") {
-          outText = (step.content ?? []).filter(p => p.type === "text" && p.text).map(p => p.text!).join("\n");
-          break;
+    const errors: string[] = [];
+    for (const provider of chain) {
+      const val = this.getProviderKey(provider);
+      const model = this.getProviderModel(provider);
+      try {
+        let outText = "";
+        if (provider === "gemini") {
+          outText = await this.callGeminiProvider(val, model, systemInstruction, userInput, budget);
+        } else if (provider === "anthropic") {
+          outText = await this.callAnthropicProvider(val, model, systemInstruction, userInput);
+        } else if (provider === "proxy") {
+          const prox = await this.callProxyProvider(val, model, systemInstruction, userInput);
+          outText = prox.text;
+        } else {
+          outText = await this.callOpenAiCompatProvider(provider, val, model, systemInstruction, userInput);
         }
+        if (outText) {
+          const reply: OrioReply = {
+            tag: "gemini",
+            text: provider !== active ? `${outText}\n\n*(via fallback: ${AI_PROVIDERS[provider].short})*` : outText
+          };
+          this.history.push({ role: "orio", text: reply.text, at: Date.now() });
+          return reply;
+        }
+        errors.push(`${AI_PROVIDERS[provider].short}: resposta vazia`);
+      } catch (err) {
+        errors.push(`${AI_PROVIDERS[provider].short}: ${err instanceof Error ? err.message : "erro"}`);
       }
-      if (!outText) outText = data.output_text ?? "";
-
-      const reply: OrioReply = {
-        tag: "gemini",
-        text: outText || upgradeRef.text
-      };
-      this.history.push({ role: "orio", text: reply.text, at: Date.now() });
-      return reply;
-    } catch (err) {
-      const fallback = this.localReply(intent, budget, slotReq, prompt);
-      fallback.text += `\n\n[Modo local ativado: ${err instanceof Error ? err.message : "falha de rede"}]`;
-      this.history.push({ role: "orio", text: fallback.text, links: fallback.links, downloadFile: fallback.downloadFile, at: Date.now() });
-      return fallback;
     }
+
+    const fallback = this.localReply(intent, budget, slotReq, prompt);
+    fallback.text += `\n\n[Modo local ativado: ${errors.join(" | ") || upgradeRef.text.slice(0, 60)}]`;
+    this.history.push({ role: "orio", text: fallback.text, links: fallback.links, downloadFile: fallback.downloadFile, at: Date.now() });
+    return fallback;
   }
 }
 

@@ -38,8 +38,14 @@ export interface SourceAuthConfig {
   allowNinjaSync: boolean;
 }
 
+export type AiProviderId = "gemini" | "openai" | "groq" | "openrouter" | "deepseek" | "anthropic" | "proxy";
+
 export interface OrioConfig {
   defaultMode: "local" | "gemini";
+  provider: AiProviderId;
+  providerModels: Partial<Record<AiProviderId, string>>;
+  proxyUrl: string;
+  fallbackEnabled: boolean;
   persistKey: boolean;
   persona: OrioPersona;
   goalPreset: GoalPreset;

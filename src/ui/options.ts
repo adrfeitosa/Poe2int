@@ -3,7 +3,7 @@ import { APP_CHANGELOG, APP_VERSION } from "../data/changelog";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
 import { googleSync } from "../services/google";
-import { orio } from "../services/orio";
+import { AI_PROVIDER_ORDER, AI_PROVIDERS, orio } from "../services/orio";
 import {
   analyzePoBXml,
   decompressPoB,
@@ -24,7 +24,7 @@ import {
   type ApkReleaseInfo,
   type OtaManifest
 } from "../services/updater";
-import type { GearOverlayDir, GearOverlayPos, OrioPersona, SysTabId } from "../types";
+import type { AiProviderId, GearOverlayDir, GearOverlayPos, OrioPersona, SysTabId } from "../types";
 import { backHudBtn, byId, esc, setInlineMsg, toast } from "./dom";
 
 let pendingOta: OtaManifest | null = null;
@@ -206,7 +206,21 @@ export function renderOptions(ctx: OptionsContext): void {
     </div>
 
     <div id="stab-agent" class="opt-compact" role="tabpanel" ${ctx.tab !== "agent" ? "hidden" : ""}>
-      <div class="opt-group-title">Agente Orio</div>
+      ${(() => {
+        const activeP = orio.getActiveProvider();
+        const pMeta = AI_PROVIDERS[activeP];
+        const pVal = orio.getProviderKey(activeP);
+        const pHas = orio.hasProviderKey(activeP);
+        const pModel = oc.providerModels?.[activeP] ?? "";
+        return `
+      <div class="opt-group-title">Agente Orio · Multi-IA</div>
+      <div class="gear-ov-bar" aria-label="Provedores de IA">
+        ${AI_PROVIDER_ORDER.map(pid => {
+          const m = AI_PROVIDERS[pid];
+          const ok = orio.hasProviderKey(pid);
+          return `<button type="button" class="ov-pill" data-orio-prov="${pid}" aria-pressed="${pid === activeP}"><span class="dot ${ok ? "on" : ""}" style="width:6px;height:6px;display:inline-block;margin-right:4px"></span>${esc(m.short)}</button>`;
+        }).join("")}
+      </div>
       <div class="opt-group" style="padding:10px">
         <div class="stack" style="gap:8px">
           <div class="ov-cfg-row">
@@ -214,7 +228,7 @@ export function renderOptions(ctx: OptionsContext): void {
               <label for="orio-cfg-mode">Motor</label>
               <select id="orio-cfg-mode">
                 <option value="local" ${oc.defaultMode === "local" ? "selected" : ""}>Local (offline)</option>
-                <option value="gemini" ${oc.defaultMode === "gemini" ? "selected" : ""}>Gemini IA</option>
+                <option value="gemini" ${oc.defaultMode === "gemini" ? "selected" : ""}>IA Externa</option>
               </select>
             </div>
             <div class="field">
@@ -229,31 +243,47 @@ export function renderOptions(ctx: OptionsContext): void {
 
           <div class="opt-item opt-item-mini">
             <div class="row" style="gap:6px;align-items:center">
-              <span class="dot ${orio.hasSessionKey() ? "on" : ""}"></span>
-              <strong>${orio.hasSessionKey() ? "Gemini API vinculada" : "Sem chave Gemini"}</strong>
+              <span class="dot ${pHas ? "on" : ""}"></span>
+              <strong>${esc(pMeta.label)}</strong>
             </div>
-            <a class="btn-xs btn-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Obter chave</a>
+            ${pMeta.keyUrl ? `<a class="btn-xs btn-link" href="${esc(pMeta.keyUrl)}" target="_blank" rel="noopener">Obter chave</a>` : `<span class="badge gold">Sem chave no APK</span>`}
           </div>
 
           <div class="field">
-            <label for="orio-cfg-key">Chave Gemini API</label>
-            <input id="orio-cfg-key" type="password" autocomplete="off" value="${esc(orio.getSessionKey())}" placeholder="AIza...">
-            <small class="mut">Fica salva apenas neste aparelho (mantida entre updates do APK). Sem chave, o Orio roda 100% local.</small>
+            <label for="orio-cfg-key">${activeP === "proxy" ? "URL do Cloudflare Worker (Proxy)" : `Chave API (${esc(pMeta.short)})`}</label>
+            <input id="orio-cfg-key" type="${activeP === "proxy" ? "url" : "password"}" autocomplete="off" value="${esc(pVal)}" placeholder="${activeP === "proxy" ? "https://exilio-orio.seu-nome.workers.dev" : esc(pMeta.keyPlaceholder)}">
+            <small class="mut">${activeP === "proxy"
+              ? "Suas chaves (Gemini, Groq, OpenRouter, etc.) ficam escondidas no Worker — seguro para qualquer pessoa usar o APK! Modelo em <code>workers/orio-proxy/</code>."
+              : `${esc(pMeta.freeTierHint)} · Salva só neste aparelho (mantida nos updates OTA).`}</small>
           </div>
-          <div class="opt-item opt-item-mini">
-            <div><strong>Manter fixa neste aparelho</strong></div>
-            <button type="button" class="sw-toggle" id="sw-orio-persist" role="switch" aria-checked="${oc.persistKey}" aria-label="Manter chave Gemini fixa"></button>
+
+          <div class="field">
+            <label for="orio-cfg-model">Modelo (${esc(pMeta.short)})</label>
+            <input id="orio-cfg-model" value="${esc(pModel)}" placeholder="${esc(pMeta.defaultModel)}" autocomplete="off">
           </div>
+
+          <div class="ov-cfg-row">
+            <div class="opt-item opt-item-mini">
+              <strong>Fixa no aparelho</strong>
+              <button type="button" class="sw-toggle" id="sw-orio-persist" role="switch" aria-checked="${oc.persistKey}" aria-label="Manter chaves fixas"></button>
+            </div>
+            <div class="opt-item opt-item-mini">
+              <strong>Fallback auto</strong>
+              <button type="button" class="sw-toggle" id="sw-orio-fallback" role="switch" aria-checked="${oc.fallbackEnabled !== false}" aria-label="Fallback automático entre IAs"></button>
+            </div>
+          </div>
+
           <div class="row" style="gap:6px;flex-wrap:wrap">
-            <button type="button" id="btn-orio-save-key" class="btn-xs btn-primary">Salvar chave</button>
+            <button type="button" id="btn-orio-save-key" class="btn-xs btn-primary">Salvar</button>
             <button type="button" id="btn-orio-test-key" class="btn-xs">Testar</button>
-            ${orio.hasSessionKey() ? `<button type="button" id="btn-orio-remove-key" class="btn-xs danger-outline">Remover</button>` : ""}
+            ${pHas ? `<button type="button" id="btn-orio-remove-key" class="btn-xs danger-outline">Remover</button>` : ""}
             <button type="button" id="btn-orio-open-chat" class="btn-xs">✦ Chat</button>
             <button type="button" id="btn-orio-clear-hist" class="btn-xs">Limpar chat</button>
           </div>
           <p id="orio-key-msg" class="msg" role="status"></p>
         </div>
-      </div>
+      </div>`;
+      })()}
     </div>
 
     <div id="stab-connections" class="opt-compact" role="tabpanel" ${ctx.tab !== "connections" ? "hidden" : ""}>
@@ -523,44 +553,65 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
     if (target.id === "sw-auth-ggg") { store.setState(s => { s.sourceAuth.allowGggSync = !s.sourceAuth.allowGggSync; }); return; }
     if (target.id === "sw-auth-ninja") { store.setState(s => { s.sourceAuth.allowNinjaSync = !s.sourceAuth.allowNinjaSync; }); return; }
 
-    // Agente Orio
+    // Agente Orio (Multi-IA)
+    const provBtn = target.closest<HTMLElement>("[data-orio-prov]");
+    if (provBtn?.dataset.orioProv) {
+      const pid = provBtn.dataset.orioProv as AiProviderId;
+      store.setState(s => { s.orio.provider = pid; });
+      return;
+    }
+    if (target.id === "sw-orio-fallback") {
+      store.setState(s => { s.orio.fallbackEnabled = !(s.orio.fallbackEnabled !== false); });
+      return;
+    }
     if (target.id === "sw-orio-persist") {
-      const existing = orio.getSessionKey();
+      const snapshot = AI_PROVIDER_ORDER
+        .filter(p => p !== "proxy")
+        .map(p => [p, orio.getProviderKey(p)] as const)
+        .filter(([, v]) => Boolean(v));
       store.setState(s => { s.orio.persistKey = !s.orio.persistKey; });
-      if (existing) orio.setSessionKey(existing);
+      for (const [p, v] of snapshot) orio.setProviderKey(p, v);
       return;
     }
     if (target.id === "btn-orio-save-key") {
+      const activeP = orio.getActiveProvider();
       const k = (byId<HTMLInputElement>("orio-cfg-key")?.value ?? "").trim();
-      orio.setSessionKey(k);
+      const model = (byId<HTMLInputElement>("orio-cfg-model")?.value ?? "").trim();
+      orio.setProviderKey(activeP, k);
+      store.setState(s => {
+        if (!s.orio.providerModels) s.orio.providerModels = {};
+        if (model) s.orio.providerModels[activeP] = model;
+        else delete s.orio.providerModels[activeP];
+      });
       renderOptions(ctx);
-      setInlineMsg(
-        "orio-key-msg",
-        k ? (store.state.orio.persistKey ? "Chave vinculada e salva neste aparelho!" : "Chave salva apenas nesta sessão.") : "Chave removida.",
-        k ? "ok" : "warn"
-      );
-      toast(k ? "Chave Gemini salva!" : "Chave Gemini limpa.", k ? "ok" : "warn");
+      const lbl = activeP === "proxy" ? "URL do Proxy" : `Chave ${AI_PROVIDERS[activeP].short}`;
+      setInlineMsg("orio-key-msg", k ? `${lbl} salva!` : `${lbl} removida.`, k ? "ok" : "warn");
+      toast(k ? `${lbl} salva!` : `${lbl} limpa.`, k ? "ok" : "warn");
       return;
     }
     if (target.id === "btn-orio-test-key") {
+      const activeP = orio.getActiveProvider();
       const k = (byId<HTMLInputElement>("orio-cfg-key")?.value ?? "").trim();
-      setInlineMsg("orio-key-msg", "Testando conexão com Gemini API...");
-      const result = await orio.testGeminiKey(k || undefined);
+      const model = (byId<HTMLInputElement>("orio-cfg-model")?.value ?? "").trim();
+      setInlineMsg("orio-key-msg", `Testando ${AI_PROVIDERS[activeP].short}...`);
+      const result = await orio.testProviderKey(activeP, k || undefined, model || undefined);
       if (result.ok && k) {
-        orio.setSessionKey(k);
+        orio.setProviderKey(activeP, k);
+        if (model) store.setState(s => { s.orio.providerModels = { ...(s.orio.providerModels ?? {}), [activeP]: model }; });
         renderOptions(ctx);
         setInlineMsg("orio-key-msg", result.message, "ok");
-        toast("Gemini conectado!", "ok");
+        toast(`${AI_PROVIDERS[activeP].short} conectado!`, "ok");
         return;
       }
       setInlineMsg("orio-key-msg", result.message, result.ok ? "ok" : "err");
       return;
     }
     if (target.id === "btn-orio-remove-key") {
-      orio.setSessionKey("");
+      const activeP = orio.getActiveProvider();
+      orio.setProviderKey(activeP, "");
       renderOptions(ctx);
-      setInlineMsg("orio-key-msg", "Chave Gemini removida deste aparelho.", "warn");
-      toast("Chave removida.", "warn");
+      setInlineMsg("orio-key-msg", `${AI_PROVIDERS[activeP].short} removido deste aparelho.`, "warn");
+      toast("Removido.", "warn");
       return;
     }
     if (target.id === "btn-orio-open-chat") {

@@ -5,7 +5,7 @@ import { formatCompactNumber, translateGemName, translatePtText } from "../src/d
 import { convertCurrency, DEFAULT_ECONOMY_RATES, estimateItemValue, formatFarmTime, parseCurrencyQuery } from "../src/services/economy";
 import { generateBuildFilter } from "../src/services/filter-gen";
 import { recommendBasesForSlot, searchKnowledge, setKnowledgeDataForTest } from "../src/services/knowledge";
-import { buildTradeUrl, comparePastedItem, estimateEhp, looksLikePastedItem, orio, parseItemModStats, recommendJewels, recommendSupportsForSkill } from "../src/services/orio";
+import { AI_PROVIDER_ORDER, AI_PROVIDERS, buildTradeUrl, comparePastedItem, estimateEhp, looksLikePastedItem, orio, parseItemModStats, recommendJewels, recommendSupportsForSkill } from "../src/services/orio";
 import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
 import { repoeCompatibleSupports, repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
 import { createEmptyChar, defaultOrioConfig, store } from "../src/services/store";
@@ -504,6 +504,20 @@ describe("Exílio v4.8.0 (OTA Live Update & Persistent Key)", () => {
 
   it("defaults Gemini API key persistence to true", () => {
     expect(defaultOrioConfig().persistKey).toBe(true);
+    expect(defaultOrioConfig().fallbackEnabled).toBe(true);
+    expect(defaultOrioConfig().provider).toBe("gemini");
+  });
+
+  it("registers all multi-AI providers and validates proxy URLs safely", () => {
+    expect(AI_PROVIDER_ORDER).toEqual(["gemini", "groq", "openrouter", "openai", "deepseek", "anthropic", "proxy"]);
+    expect(AI_PROVIDERS.groq.defaultModel).toContain("llama");
+    expect(orio.getProviderModel("openai")).toBe("gpt-4o-mini");
+
+    store.state.orio.proxyUrl = "not-a-url";
+    expect(orio.hasProviderKey("proxy")).toBe(false);
+    store.state.orio.proxyUrl = "https://exilio-orio-proxy.example.workers.dev";
+    expect(orio.hasProviderKey("proxy")).toBe(true);
+    store.state.orio.proxyUrl = "";
   });
 });
 

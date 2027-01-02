@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.8.0";
-export const APP_SW_CACHE = "exilio-v4.8.0";
+export const APP_VERSION = "v4.8.1";
+export const APP_SW_CACHE = "exilio-v4.8.1";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,18 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.8.0",
+    ver: "v4.8.1",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Orio Multi-IA: suporte a Gemini, Groq, OpenRouter, OpenAI (GPT), DeepSeek, Claude e Proxy Exílio com fallback automático entre provedores.",
+      "Opções → Agente: seletor rápido com LED por provedor, modelo personalizável, teste de conexão e chaves salvas no aparelho.",
+      "Adicionado template gratuito de Cloudflare Worker (`workers/orio-proxy/`) para deixar o Orio fixo para qualquer usuário do APK sem expor chaves."
+    ]
+  },
+  {
+    ver: "v4.8.0",
+    date: "02/01/2027",
     items: [
       "Atualização automática interna (OTA / Live Update): o app Android agora baixa e aplica novas versões direto do GitHub Pages (~450 KB) sem precisar baixar ou instalar novo APK.",
       "Checagem silenciosa em segundo plano ao abrir + botão 'Atualizar agora' em Opções → Verificar.",

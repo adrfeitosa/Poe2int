@@ -16,9 +16,17 @@ import { emptyTree, normalizeLegacyGems, parseGggCharacterJson, parseNinjaCharac
 const STORAGE_KEY = "exilio_v41";
 const LEGACY_KEYS = ["exilio_v4", "exilio_v38", "exilio_v34", "exilio_v33", "exilio"];
 
+export const DEFAULT_ORIO_PROXY_URL = (
+  (typeof import.meta !== "undefined" && (import.meta as { env?: Record<string, string> }).env?.VITE_ORIO_PROXY_URL) || ""
+).trim();
+
 export function defaultOrioConfig(): OrioConfig {
   return {
     defaultMode: "local",
+    provider: "gemini",
+    providerModels: {},
+    proxyUrl: DEFAULT_ORIO_PROXY_URL,
+    fallbackEnabled: true,
     persistKey: true,
     persona: "economist",
     goalPreset: "balanced",
@@ -193,7 +201,14 @@ class AppStore {
           heroModules: { ...base.heroModules, ...((raw.heroModules as Partial<AppState["heroModules"]>) ?? {}) },
           gearOverlay: { ...base.gearOverlay, ...((raw.gearOverlay as Partial<AppState["gearOverlay"]>) ?? {}) },
           sourceAuth: { ...base.sourceAuth, ...((raw.sourceAuth as Partial<AppState["sourceAuth"]>) ?? {}) },
-          orio: { ...base.orio, ...((raw.orio as Partial<AppState["orio"]>) ?? {}) },
+          orio: {
+            ...base.orio,
+            ...((raw.orio as Partial<AppState["orio"]>) ?? {}),
+            providerModels: {
+              ...((raw.orio as Partial<AppState["orio"]>)?.providerModels ?? {})
+            },
+            proxyUrl: ((raw.orio as Partial<AppState["orio"]>)?.proxyUrl ?? "").trim() || base.orio.proxyUrl
+          },
           economy: { ...base.economy, ...((raw.economy as Partial<AppState["economy"]>) ?? {}) },
           ggg: { ...base.ggg, ...((raw.ggg as Partial<AppState["ggg"]>) ?? {}) },
           googleUser: (raw.googleUser as AppState["googleUser"]) ?? null,
