@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.2.0";
-export const APP_SW_CACHE = "exilio-v4.2";
+export const APP_VERSION = "v4.3.0";
+export const APP_SW_CACHE = "exilio-v4.3";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,19 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.2.0",
+    ver: "v4.3.0",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Integração estática leve com repoe-fork/poe2 (MIT, PoE2 1.0.1.2.3): índice compacto local (~165 KB gzip) com 2.477 itens, 1.465 gemas e 5.169 nós da árvore.",
+      "Ícones .webp reais sob demanda em Equipamentos (incluindo únicos, bases, joias e Moedas de Prospero), Gemas Ativas e Reforços, e nós da Árvore.",
+      "Tradução oficial PT-BR automática para nomes de únicos, bases, gemas, reforços, keystones, notáveis e ascendência.",
+      "Árvore enriquecida automaticamente a partir dos IDs de nós do PoB/GGG, com novo card de status de repoe-fork/poe2 em Opções → Fontes."
+    ]
+  },
+  {
+    ver: "v4.2.0",
+    date: "02/01/2027",
     items: [
       "Card do topo redesenhado: ícone exclusivo por classe PoE2, selo de nível integrado no brasão, Classe + Ascendência, origem do banco (poe.ninja / API GGG) e botão único de módulos (sem engrenagem).",
       "Removida a mensagem 'Desde a última leitura' do card principal e do parser PoB.",

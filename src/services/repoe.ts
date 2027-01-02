@@ -1,0 +1,168 @@
+// Índice compacto estático gerado de repoe-fork/poe2 (MIT, arquivos oficiais PoE2 1.0)
+// Ícones .webp são carregados sob demanda direto de https://repoe-fork.github.io/poe2/
+
+export const REPOE_ART_BASE = "https://repoe-fork.github.io/poe2/";
+
+type ItemTuple = [pt: string, icon: string];
+type GemTuple = [pt: string, icon: string, isSupport: 0 | 1];
+type TreeTuple = [en: string, pt: string, kind: "k" | "n" | "j" | "a" | "s", icon?: string, asc?: string];
+
+export interface RepoeMeta {
+  source: string;
+  license: string;
+  version: string;
+  artBase: string;
+  updatedAt: string;
+  counts: { items: number; gems: number; treeNodes: number };
+}
+
+export interface RepoeGemInfo {
+  pt: string;
+  icon: string;
+  isSupport: boolean;
+}
+
+export interface RepoeTreeNode {
+  id: string;
+  en: string;
+  pt: string;
+  kind: "k" | "n" | "j" | "a" | "s";
+  icon: string;
+  asc: string;
+}
+
+export interface ResolvedTreeBreakdown {
+  keystones: RepoeTreeNode[];
+  notables: RepoeTreeNode[];
+  ascNodes: RepoeTreeNode[];
+  jewelSockets: number;
+  minorCount: number;
+}
+
+let itemsMap: Record<string, ItemTuple> | null = null;
+let gemsMap: Record<string, GemTuple> | null = null;
+let treeMap: Record<string, TreeTuple> | null = null;
+let metaInfo: RepoeMeta | null = null;
+let loadPromise: Promise<void> | null = null;
+
+const keyOf = (s: string | undefined): string => (s ?? "").trim().toLowerCase();
+const toArtUrl = (rel: string | undefined): string => (rel ? `${REPOE_ART_BASE}${rel}` : "");
+
+export function isRepoeLoaded(): boolean {
+  return Boolean(itemsMap && gemsMap && treeMap);
+}
+
+export function getRepoeMeta(): RepoeMeta | null {
+  return metaInfo;
+}
+
+// Permite injeção direta em testes unitários
+export function setRepoeDataForTest(data: {
+  items?: Record<string, ItemTuple>;
+  gems?: Record<string, GemTuple>;
+  tree?: Record<string, TreeTuple>;
+  meta?: RepoeMeta | null;
+}): void {
+  if (data.items !== undefined) itemsMap = data.items;
+  if (data.gems !== undefined) gemsMap = data.gems;
+  if (data.tree !== undefined) treeMap = data.tree;
+  if (data.meta !== undefined) metaInfo = data.meta;
+}
+
+export function loadRepoeIndex(onLoaded?: () => void): Promise<void> {
+  if (loadPromise) return loadPromise;
+  loadPromise = (async () => {
+    try {
+      const [metaRes, itemsRes, gemsRes, treeRes] = await Promise.all([
+        fetch("./data/repoe/meta.json"),
+        fetch("./data/repoe/items.json"),
+        fetch("./data/repoe/gems.json"),
+        fetch("./data/repoe/tree.json")
+      ]);
+      if (metaRes.ok) metaInfo = (await metaRes.json()) as RepoeMeta;
+      if (itemsRes.ok) itemsMap = (await itemsRes.json()) as Record<string, ItemTuple>;
+      if (gemsRes.ok) gemsMap = (await gemsRes.json()) as Record<string, GemTuple>;
+      if (treeRes.ok) treeMap = (await treeRes.json()) as Record<string, TreeTuple>;
+      onLoaded?.();
+    } catch {
+      // Offline ou ambiente de teste sem ./data/repoe/ — segue usando fallbacks SVG/dicionário local
+    }
+  })();
+  return loadPromise;
+}
+
+export function repoeItemEntry(name?: string, base?: string, slotKey?: string): { pt: string; icon: string } | null {
+  if (!itemsMap) return null;
+  const candidates = [
+    keyOf(name),
+    keyOf(base),
+    keyOf(slotKey)
+  ].filter(Boolean);
+  for (const k of candidates) {
+    const hit = itemsMap[k];
+    if (hit) return { pt: hit[0], icon: toArtUrl(hit[1]) };
+  }
+  return null;
+}
+
+export function repoeItemIcon(name?: string, base?: string, slotKey?: string): string {
+  return repoeItemEntry(name, base, slotKey)?.icon ?? "";
+}
+
+export function repoeItemPtName(name: string): string | null {
+  if (!itemsMap || !name) return null;
+  const hit = itemsMap[keyOf(name)];
+  return hit?.[0] || null;
+}
+
+export function repoeGemMeta(name: string): RepoeGemInfo | null {
+  if (!gemsMap || !name) return null;
+  const clean = name.trim();
+  const candidates = [
+    keyOf(clean),
+    keyOf(clean.replace(/\s+Support$/i, "")),
+    keyOf(clean.replace(/\s+(I|II|III|IV|V)$/i, ""))
+  ];
+  for (const k of candidates) {
+    const hit = gemsMap[k];
+    if (hit) return { pt: hit[0], icon: toArtUrl(hit[1]), isSupport: hit[2] === 1 };
+  }
+  return null;
+}
+
+export function repoeTreeNode(id: string): RepoeTreeNode | null {
+  if (!treeMap || !id) return null;
+  const hit = treeMap[String(id).trim()];
+  if (!hit) return null;
+  return {
+    id: String(id).trim(),
+    en: hit[0],
+    pt: hit[1] || hit[0],
+    kind: hit[2],
+    icon: toArtUrl(hit[3]),
+    asc: hit[4] || ""
+  };
+}
+
+export function resolveRepoeTreeIds(ids: string[]): ResolvedTreeBreakdown {
+  const keystones: RepoeTreeNode[] = [];
+  const notables: RepoeTreeNode[] = [];
+  const ascNodes: RepoeTreeNode[] = [];
+  const seen = new Set<string>();
+  let jewelSockets = 0;
+  let minorCount = 0;
+
+  for (const rawId of ids) {
+    const id = String(rawId).trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const node = repoeTreeNode(id);
+    if (!node) continue;
+    if (node.kind === "j") jewelSockets++;
+    else if (node.asc) ascNodes.push(node);
+    else if (node.kind === "k") keystones.push(node);
+    else if (node.kind === "n") notables.push(node);
+    else minorCount++;
+  }
+  return { keystones, notables, ascNodes, jewelSockets, minorCount };
+}

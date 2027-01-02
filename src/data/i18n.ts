@@ -1,3 +1,4 @@
+import { repoeGemMeta, repoeItemPtName } from "../services/repoe";
 import type { Lang } from "../types";
 
 export const I18N = {
@@ -216,6 +217,8 @@ const ITEM_NAMES_PT: Record<string, string> = {
 
 export function translatePtText(txt: string): string {
   if (!txt) return "";
+  const repoePt = repoeItemPtName(txt);
+  if (repoePt) return repoePt;
   if (ITEM_NAMES_PT[txt]) return ITEM_NAMES_PT[txt];
   let out = txt;
   const entries = Object.entries(PT_WORDS).sort((a, b) => b[0].length - a[0].length);
@@ -360,6 +363,8 @@ const GEM_PT_TOKENS: Record<string, string> = {
 export function translateGemName(name: string): string {
   const clean = name.trim();
   if (!clean) return "";
+  const repoe = repoeGemMeta(clean);
+  if (repoe?.pt) return repoe.pt;
   const exact = GEM_PT_EXACT[clean];
   if (exact) return exact;
   const withoutSupport = clean.replace(/\s+Support$/i, "");

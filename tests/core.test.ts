@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildDefaultQuests, CAMPAIGN_CATALOG, computeCampaignSummary, mergeCampaignDefaults } from "../src/data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../src/data/classes";
-import { formatCompactNumber, translateGemName } from "../src/data/i18n";
+import { formatCompactNumber, translateGemName, translatePtText } from "../src/data/i18n";
 import { buildTradeUrl, comparePastedItem, looksLikePastedItem, parseItemModStats } from "../src/services/orio";
 import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
+import { repoeGemMeta, repoeItemIcon, resolveRepoeTreeIds, setRepoeDataForTest } from "../src/services/repoe";
 import { createEmptyChar, store } from "../src/services/store";
 
 describe("Campaign PoE2 1.0", () => {
@@ -169,5 +170,41 @@ describe("Class icons, exclusive gear & GGG account", () => {
     });
     expect(res.account).toBe("DriiFeitosa#1234");
     expect(res.char.notas).toBe("");
+  });
+});
+
+describe("repoe-fork/poe2 integration", () => {
+  it("resolves .webp item/gem icons, official PT-BR names and passive tree nodes", () => {
+    setRepoeDataForTest({
+      items: {
+        bramblejack: ["Espinhoral", "Art/2DItems/Armours/BodyArmours/Uniques/Bramblejack.webp"],
+        "prospero coin 1": ["Moeda de Prospero", "Art/2DItems/Jewels/ShadowProsperosCoin1.webp"]
+      },
+      gems: {
+        spark: ["Centelha", "Art/2DItems/Gems/New/SparkSkillGem.webp", 0],
+        "close combat": ["Combate Próximo", "Art/2DItems/Gems/New/NewSupport/CloseCombatSupportGem.webp", 1]
+      },
+      tree: {
+        "52": ["Zealot's Oath", "Juramento do Fanático", "k", "Art/2DArt/SkillIcons/passives/liferegentoenergyshield.dds"],
+        "30": ["Gathering Winds", "Ventos Reunidos", "n", "Art/2DArt/SkillIcons/passives/DeadEye/DeadeyeTailwind.webp", "Ranger1"],
+        "100": ["Storm Surge", "Surto de Tempestade", "n", "Art/2DArt/SkillIcons/passives/storm.webp"],
+        "200": ["Jewel Socket", "Engaste de Joia", "j", ""]
+      }
+    });
+
+    expect(translatePtText("Bramblejack")).toBe("Espinhoral");
+    expect(repoeItemIcon("Bramblejack")).toBe("https://repoe-fork.github.io/poe2/Art/2DItems/Armours/BodyArmours/Uniques/Bramblejack.webp");
+    expect(repoeItemIcon(undefined, undefined, "Prospero Coin 1")).toContain("ShadowProsperosCoin1.webp");
+
+    expect(translateGemName("Close Combat II")).toBe("Combate Próximo");
+    expect(repoeGemMeta("Spark")?.icon).toContain("SparkSkillGem.webp");
+
+    const breakdown = resolveRepoeTreeIds(["52", "30", "100", "200"]);
+    expect(breakdown.keystones.map(k => k.pt)).toEqual(["Juramento do Fanático"]);
+    expect(breakdown.ascNodes.map(a => a.pt)).toEqual(["Ventos Reunidos"]);
+    expect(breakdown.notables.map(n => n.pt)).toEqual(["Surto de Tempestade"]);
+    expect(breakdown.jewelSockets).toBe(1);
+
+    setRepoeDataForTest({ items: null as unknown as Record<string, [string, string]>, gems: null as unknown as Record<string, [string, string, 0 | 1]>, tree: null as unknown as Record<string, [string, string, "k" | "n" | "j" | "a" | "s"]> });
   });
 });

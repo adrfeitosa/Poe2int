@@ -2,6 +2,7 @@ import "./styles.css";
 import { tr } from "./data/i18n";
 import { uiIc } from "./data/icons";
 import { extractAccountFromNinjaUrl } from "./services/parser";
+import { loadRepoeIndex } from "./services/repoe";
 import { store } from "./services/store";
 import type { CharTabId, HeroModules, SysTabId, ViewId } from "./types";
 import { bindCharacterEvents, renderCharacter, type CharacterUiState } from "./ui/character";
@@ -304,6 +305,7 @@ bindOptionsEvents(optCtx);
 
 store.subscribe(renderAll);
 showView("");
+void loadRepoeIndex(() => renderAll());
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

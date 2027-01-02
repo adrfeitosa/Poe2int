@@ -269,6 +269,7 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
   const treeUrl = specEl?.querySelector("URL")?.textContent?.trim() || ninjaUrl || "";
   const tree: TreeInfo = {
     totalNodes: nodeList.length || null,
+    nodeIds: nodeList.length ? nodeList : undefined,
     weaponSet1Pts: set1Attr ? set1Attr.split(",").filter(Boolean).length : null,
     weaponSet2Pts: set2Attr ? set2Attr.split(",").filter(Boolean).length : null,
     ascPoints,
@@ -469,6 +470,7 @@ export function parseGggCharacterJson(payload: Record<string, unknown>, penalty 
     skills,
     tree: {
       totalNodes: hashes.length || numOrNull(passivesObj.total) || null,
+      nodeIds: hashes.length ? hashes.map(String) : undefined,
       weaponSet1Pts: numOrNull(passivesObj.weaponSet1),
       weaponSet2Pts: numOrNull(passivesObj.weaponSet2),
       ascPoints: numOrNull(passivesObj.ascendancyPoints) ?? (asc.length ? asc.length * 2 : null),

@@ -43,6 +43,7 @@ export interface SkillGroup {
 
 export interface TreeInfo {
   totalNodes: number | null;
+  nodeIds?: string[];
   weaponSet1Pts: number | null;
   weaponSet2Pts: number | null;
   ascPoints: number | null;

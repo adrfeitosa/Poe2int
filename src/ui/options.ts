@@ -12,6 +12,7 @@ import {
   matchNinjaRewards
 } from "../services/parser";
 import { store } from "../services/store";
+import { getRepoeMeta, isRepoeLoaded } from "../services/repoe";
 import type { SysTabId } from "../types";
 import { backHudBtn, byId, esc, setInlineMsg, toast } from "./dom";
 
@@ -124,12 +125,12 @@ export function renderOptions(ctx: OptionsContext): void {
       </details>
 
       <footer class="sys-footer">
-        <b>Exílio ${APP_VERSION}</b> · Fontes: poe.ninja &amp; API oficial GGG · IA: Orio
+        <b>Exílio ${APP_VERSION}</b> · Fontes: poe.ninja, API oficial GGG &amp; repoe-fork/poe2 (MIT) · IA: Orio
       </footer>
     </div>
 
     <div id="stab-connections" role="tabpanel" ${ctx.tab !== "connections" ? "hidden" : ""}>
-      <div class="opt-group-title">Fontes Oficiais de Dados</div>
+      <div class="opt-group-title">Fontes Oficiais &amp; Estáticas</div>
       <div class="hub-grid">
         <div class="hub-tile on">
           <div class="hub-top">
@@ -146,6 +147,16 @@ export function renderOptions(ctx: OptionsContext): void {
           </div>
           <div class="hub-name">API oficial GGG</div>
           <div class="hub-sub">Equipamentos, ícones, gemas &amp; árvore</div>
+        </div>
+        <div class="hub-tile on hub-tile-wide">
+          <div class="hub-top">
+            <span class="hub-ico">${uiIc("jewel")}</span>
+            <span class="dot ${isRepoeLoaded() ? "on" : ""}"></span>
+          </div>
+          <div class="hub-name">repoe-fork/poe2 ${getRepoeMeta()?.version ? `<span class="badge gold">${esc(getRepoeMeta()!.version)}</span>` : ""}</div>
+          <div class="hub-sub">${getRepoeMeta()
+            ? `${getRepoeMeta()!.counts.items.toLocaleString("pt-BR")} itens · ${getRepoeMeta()!.counts.gems.toLocaleString("pt-BR")} gemas · ${getRepoeMeta()!.counts.treeNodes.toLocaleString("pt-BR")} nós (MIT · ícones .webp &amp; PT-BR)`
+            : "Ícones .webp, traduções PT-BR e nós da árvore (MIT)"}</div>
         </div>
       </div>
 

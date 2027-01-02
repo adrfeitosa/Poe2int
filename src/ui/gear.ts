@@ -3,6 +3,7 @@ import { translatePtText, tr } from "../data/i18n";
 import { ART_SVGS, artIc, uiIc } from "../data/icons";
 import { RARITY_COLOR, SLOTS } from "../data/slots";
 import { buildTradeUrl, TRADE_CATEGORIES } from "../services/orio";
+import { repoeItemIcon } from "../services/repoe";
 import { store } from "../services/store";
 import type { ItemData } from "../types";
 import { byId, esc } from "./dom";
@@ -20,10 +21,11 @@ export interface GearUiState {
   entries: GearSlotEntry[];
 }
 
-// Usa o ícone oficial vindo da API da GGG / poe.ninja; fallback para arte SVG offline
-function slotImageHtml(item: ItemData | null, icon: string): string {
-  if (!item?.iconUrl) return artIc(icon);
-  return `<img src="${esc(item.iconUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fb-icon="${esc(icon)}">`;
+// Prioridade: ícone oficial da API GGG -> ícone .webp de repoe-fork/poe2 -> arte SVG offline
+function slotImageHtml(item: ItemData | null, icon: string, slotKey = ""): string {
+  const url = item?.iconUrl || repoeItemIcon(item?.n, item?.b, item ? slotKey : (slotKey.startsWith("Prospero Coin") ? slotKey : ""));
+  if (!url) return artIc(icon);
+  return `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fb-icon="${esc(icon)}">`;
 }
 
 function attachImgFallbacks(container: HTMLElement): void {
@@ -75,7 +77,7 @@ export function renderGear(ui: GearUiState): void {
     const idx = ui.entries.push({ slotKey, label, item, icon }) - 1;
     const color = item ? RARITY_COLOR[item.r] : "#888";
     const nm = item ? (isPt ? translatePtText(item.n) : item.n) : "";
-    return `<button type="button" class="slot ${extraClass} ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon)}</button>`;
+    return `<button type="button" class="slot ${extraClass} ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon, slotKey)}</button>`;
   };
 
   const dollHtml = Object.entries(SLOTS).map(([k, cfg]) => {
