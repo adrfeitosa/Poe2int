@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACT_META, autoDetectCampaignFromStats, buildDefaultQuests, calcPassivePointBudget, calcPoE2ResPenalty, CAMPAIGN_CATALOG, computeCampaignSummary, MAX_PASSIVE_POINTS, mergeCampaignDefaults } from "../src/data/campaign";
+import { ACT_META, autoDetectCampaignFromStats, buildDefaultQuests, calcPassivePointBudget, calcPoE2ResPenalty, CAMPAIGN_CATALOG, computeCampaignSummary, formatActLabel, MAX_PASSIVE_POINTS, mergeCampaignDefaults } from "../src/data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../src/data/classes";
 import { formatCompactNumber, translateGemName, translatePtText } from "../src/data/i18n";
 import { convertCurrency, DEFAULT_ECONOMY_RATES, estimateItemValue, parseCurrencyQuery } from "../src/services/economy";
@@ -116,6 +116,11 @@ describe("Orio AI Engine", () => {
     const pt = parseItemModStats(["+60 de Vida Máxima", "Resistências elementais +12%"]);
     expect(pt.life).toBe(60);
     expect(pt.cold).toBe(12);
+
+    const dual = parseItemModStats(["+18% to Fire and Cold Resistances"]);
+    expect(dual.fire).toBe(18);
+    expect(dual.cold).toBe(18);
+    expect(dual.light).toBe(0);
   });
 
   it("builds valid Trade2 URLs and compares pasted items", () => {
@@ -287,6 +292,9 @@ describe("Economy, Campaign Auto-Detect & Jewels Advisor (v4.5)", () => {
       expect(ACT_META[act].ico).toBe(ACT_META[1].ico);
     }
     expect(ACT_META[7].ico).toBe("trophy");
+    expect(formatActLabel(6, "pt")).toBe("Ato 6");
+    expect(formatActLabel(7, "pt")).toBe("Pós-Campanha");
+    expect(formatActLabel(7, "en")).toBe("Endgame");
 
     // Penalidade automática de resistências no PoE2
     expect(calcPoE2ResPenalty(10)).toBe(0);

@@ -1,4 +1,4 @@
-import { computeCampaignSummary } from "../data/campaign";
+import { computeCampaignSummary, formatActLabel } from "../data/campaign";
 import { formatClassLabel, resolveClassMeta } from "../data/classes";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
@@ -151,7 +151,7 @@ export function renderHero(ui: HeroUiState): void {
             ${sel.over !== null ? `<span>Overcap: <b>+${esc(sel.over)}%</b></span>` : `<span>${esc(tr(lang, "goal"))}: <b>${sel.cap}%</b></span>`}
             <span>${miss === 0 ? `<b style="color:var(--ok)">${esc(tr(lang, "capReached"))}</b>` : `${esc(tr(lang, "missing"))} <b style="color:var(--err)">${esc(miss)}%</b>`}</span>
           </div>
-          ${freeBuffs.length ? `<div class="mut" style="font-size:.78rem;margin-bottom:7px">${esc(tr(lang, "pendingFree"))} ${freeBuffs.map(q => `Ato ${q.act} (${esc(q.name)})`).join(", ")}</div>` : ""}
+          ${freeBuffs.length ? `<div class="mut" style="font-size:.78rem;margin-bottom:7px">${esc(tr(lang, "pendingFree"))} ${freeBuffs.map(q => `${esc(formatActLabel(q.act, lang))} (${esc(q.name)})`).join(", ")}</div>` : ""}
           <div class="row" style="gap:6px">
             <a class="ai-trade-btn" href="${esc(tradeUrl)}" target="_blank" rel="noopener">🛒 ${esc(tr(lang, "searchInTrade"))}</a>
             <button type="button" class="btn-xs" data-ask-orio="res">${esc(tr(lang, "askOrio"))}</button>

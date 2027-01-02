@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.5.1";
-export const APP_SW_CACHE = "exilio-v4.5.1";
+export const APP_VERSION = "v4.5.2";
+export const APP_SW_CACHE = "exilio-v4.5.2";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,18 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.5.1",
+    ver: "v4.5.2",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Campanha: removido qualquer rótulo 'Ato 7' (Hero, Trade e Orio agora exibem 'Pós-Campanha' / 'Endgame'); grade de Atos 1–6 separada visualmente do card Pós-Campanha.",
+      "Equipamentos: corrigido redimensionamento das imagens de armas, armaduras e frascos dentro do quadrado de detalhes (#det) e dos slots do boneco.",
+      "Equipamentos: adicionados selos com ícones de resistências (Fogo, Gelo, Raio e Caos, incluindo mods duplos), pontos indicadores nos slots do boneco e ícones coloridos para cada afixo do item."
+    ]
+  },
+  {
+    ver: "v4.5.1",
+    date: "02/01/2027",
     items: [
       "Campanha: corrigida detecção automática do Ato 4 (inclui Tatuagens, Lição Karui, Deusa da Justiça e Tônico Venenoso marcados como 'Auto · confirmar'); Atos 2 a 6 usam o mesmo ícone do Ato 1; Buffs permanentes organizados em grade KPI com ícones SVG.",
       "Árvore: layout reorganizado em 2 colunas no desktop (Ascendência & Joias) e barra automática de 122 pontos de passiva (até 98 por nível + 24 da campanha) lidos do DB.",

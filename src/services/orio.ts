@@ -1,4 +1,4 @@
-import { computeCampaignSummary } from "../data/campaign";
+import { computeCampaignSummary, formatActLabel } from "../data/campaign";
 import { formatCompactNumber, translateGemName } from "../data/i18n";
 import { DEFAULT_LEAGUE } from "../data/slots";
 import type { ActionLink, BudgetTier, CharacterStats, ItemData, OrioMessage, OrioReply } from "../types";
@@ -69,12 +69,15 @@ function sumMatches(text: string, re: RegExp): number {
 export function parseItemModStats(mods: string[] = []): ParsedModStats {
   const text = mods.join("\n");
   const allRes = sumMatches(text, /\+(\d+)%\s*to all Elemental Resistances|Resist[êe]ncias elementais\s*\+(\d+)%|\+(\d+)%\s*a todas as resist[êe]ncias elementais/i);
+  const fireCold = sumMatches(text, /\+(\d+)%\s*to Fire and Cold Resistances|\+(\d+)%\s*a Resist[êe]ncias? a Fogo e Gelo/i);
+  const fireLight = sumMatches(text, /\+(\d+)%\s*to Fire and Lightning Resistances|\+(\d+)%\s*a Resist[êe]ncias? a Fogo e Raio/i);
+  const coldLight = sumMatches(text, /\+(\d+)%\s*to Cold and Lightning Resistances|\+(\d+)%\s*a Resist[êe]ncias? a Gelo e Raio/i);
   return {
     life: sumMatches(text, /\+(\d+)\s*(?:to maximum Life|de Vida M[áa]xima|a Vida M[áa]xima)/i),
     es: sumMatches(text, /\+(\d+)\s*(?:to maximum Energy Shield|de Escudo de Energia M[áa]ximo)/i),
-    fire: sumMatches(text, /\+(\d+)%\s*(?:to Fire Resistance|a Resist[êe]ncia a Fogo|Resist[êe]ncia a Fogo)/i) + allRes,
-    cold: sumMatches(text, /\+(\d+)%\s*(?:to Cold Resistance|a Resist[êe]ncia a Gelo|Resist[êe]ncia a Gelo)/i) + allRes,
-    light: sumMatches(text, /\+(\d+)%\s*(?:to Lightning Resistance|a Resist[êe]ncia a Raio|Resist[êe]ncia a Raio)/i) + allRes,
+    fire: sumMatches(text, /\+(\d+)%\s*(?:to Fire Resistance|a Resist[êe]ncia a Fogo|Resist[êe]ncia a Fogo)/i) + allRes + fireCold + fireLight,
+    cold: sumMatches(text, /\+(\d+)%\s*(?:to Cold Resistance|a Resist[êe]ncia a Gelo|Resist[êe]ncia a Gelo)/i) + allRes + fireCold + coldLight,
+    light: sumMatches(text, /\+(\d+)%\s*(?:to Lightning Resistance|a Resist[êe]ncia a Raio|Resist[êe]ncia a Raio)/i) + allRes + fireLight + coldLight,
     chaos: sumMatches(text, /\+(\d+)%\s*(?:to Chaos Resistance|a Resist[êe]ncia a Caos|Resist[êe]ncia a Caos)/i),
     allRes,
     ms: sumMatches(text, /(\d+)%\s*(?:increased Movement Speed|de Velocidade de Movimento)/i),
@@ -536,8 +539,8 @@ export class OrioEngine {
       const spPending = pending.filter(q => q.cat === "spirit");
       const ptsPending = pending.filter(q => q.cat === "points");
       const parts = [`**Campanha em ${camp.pct}% (${camp.totalDone}/${camp.total}):**`];
-      if (resPending.length) parts.push(`• **Resistências grátis:**\n  ${resPending.map(q => `Ato ${q.act} — ${q.name} (${q.eff})`).join("\n  ")}`);
-      if (spPending.length) parts.push(`• **Espírito grátis:**\n  ${spPending.map(q => `Ato ${q.act} — ${q.name} (+${q.val})`).join("\n  ")}`);
+      if (resPending.length) parts.push(`• **Resistências grátis:**\n  ${resPending.map(q => `${formatActLabel(q.act)} — ${q.name} (${q.eff})`).join("\n  ")}`);
+      if (spPending.length) parts.push(`• **Espírito grátis:**\n  ${spPending.map(q => `${formatActLabel(q.act)} — ${q.name} (+${q.val})`).join("\n  ")}`);
       if (ptsPending.length) parts.push(`• Faltam **${ptsPending.length * 2} pontos** de passiva de conjunto de arma.`);
       return { tag: "buffs", text: parts.join("\n\n") };
     }
@@ -552,7 +555,7 @@ export class OrioEngine {
         return { tag: "res", text: "Resistências elementais fechadas (**75%+**) e Caos saudável! Agora o melhor retorno é Vida/ES, Move Speed e DPS." };
       }
       const free = rec.quests.filter(q => !q.done && q.cat === "res").slice(0, 3);
-      const freeText = free.length ? `\n\n**Antes de gastar currency, pegue grátis na campanha:**\n• ${free.map(q => `Ato ${q.act} — ${q.name} (${q.eff})`).join("\n• ")}` : "";
+      const freeText = free.length ? `\n\n**Antes de gastar currency, pegue grátis:**\n• ${free.map(q => `${formatActLabel(q.act)} — ${q.name} (${q.eff})`).join("\n• ")}` : "";
       const tr = this.recommendTrade("Ring", budget);
       return {
         tag: "res",
@@ -687,7 +690,7 @@ export class OrioEngine {
         caos: c.caos !== null ? c.caos + pen : null
       },
       campanha_pct: camp.pct,
-      buffs_pendentes: rec.quests.filter(q => !q.done).slice(0, 8).map(q => `Ato ${q.act}: ${q.name} (${q.eff})`),
+      buffs_pendentes: rec.quests.filter(q => !q.done).slice(0, 8).map(q => `${formatActLabel(q.act)}: ${q.name} (${q.eff})`),
       slots_fracos: analyzeWeakSlots(c).slice(0, 3).map(w => ({ slot: w.slot, item: w.item?.n ?? "Vazio", score: w.score, issues: w.issues })),
       joias: c.joias.map(j => ({ nome: j.n, base: j.b, mods: j.m.slice(0, 5) })),
       skills_detalhadas: c.skills.slice(0, 8).map(g => ({

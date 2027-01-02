@@ -14,8 +14,13 @@ export const ACT_META: Record<number, ActMeta> = {
   4: { title: "Ato 4", en: "Act 4", sub: "Kingsmarch & Ilhas", ico: "cold" },
   5: { title: "Ato 5", en: "Act 5", sub: "Oriath & Criptas", ico: "cold" },
   6: { title: "Ato 6", en: "Act 6", sub: "A Besta", ico: "cold" },
-  7: { title: "Pós-Campanha", en: "Endgame", sub: "Kingsmarch / Expedição", ico: "trophy" }
+  7: { title: "Pós-Campanha", en: "Endgame", sub: "Kingsmarch · Expedição", ico: "trophy" }
 };
+
+export function formatActLabel(act: number, lang: "pt" | "en" = "pt"): string {
+  if (act >= 7) return lang === "en" ? "Endgame" : "Pós-Campanha";
+  return lang === "en" ? `Act ${act}` : `Ato ${act}`;
+}
 
 // Catálogo completo PoE2 1.0 (Conquerors of Wraeclast) — 31 recompensas permanentes
 export const CAMPAIGN_CATALOG: QuestRewardDef[] = [

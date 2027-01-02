@@ -2,7 +2,7 @@ import { resolveClassMeta } from "../data/classes";
 import { translatePtText, tr } from "../data/i18n";
 import { ART_SVGS, artIc, uiIc } from "../data/icons";
 import { RARITY_COLOR, SLOTS } from "../data/slots";
-import { buildTradeUrl, TRADE_CATEGORIES } from "../services/orio";
+import { buildTradeUrl, parseItemModStats, TRADE_CATEGORIES } from "../services/orio";
 import { repoeItemIcon } from "../services/repoe";
 import { store } from "../services/store";
 import type { ItemData } from "../types";
@@ -19,6 +19,56 @@ export interface GearUiState {
   set: 1 | 2;
   selectedIndex: number | null;
   entries: GearSlotEntry[];
+}
+
+interface AffixVisual {
+  ico: string;
+  col: string;
+}
+
+function classifyAffix(modText: string): AffixVisual {
+  const s = modText.toLowerCase();
+  if (/all elemental res|todas as resist[êe]ncias elementais|resist[êe]ncias elementais/.test(s)) return { ico: "shield", col: "var(--gold2)" };
+  if (/fire resistance|resist[êe]ncia a fogo|fire damage|dano de fogo|ignite|incend/.test(s)) return { ico: "fire", col: "var(--fire)" };
+  if (/cold resistance|resist[êe]ncia a gelo|cold damage|dano de gelo|freeze|chill|congel/.test(s)) return { ico: "cold", col: "var(--cold)" };
+  if (/lightning resistance|resist[êe]ncia a raio|lightning damage|dano de raio|shock|eletrific/.test(s)) return { ico: "light", col: "var(--light)" };
+  if (/chaos resistance|resist[êe]ncia a caos|chaos damage|dano de caos|poison|venen/.test(s)) return { ico: "chaos", col: "var(--chaos)" };
+  if (/maximum life|vida m[áa]xima|life regen|regen.*vida|life leech|roubo de vida|\blife\b|\bvida\b/.test(s)) return { ico: "heart", col: "var(--life)" };
+  if (/energy shield|escudo de energia/.test(s)) return { ico: "es", col: "var(--es)" };
+  if (/evasion|evas[ãa]o|deflect/.test(s)) return { ico: "evasion", col: "var(--eva)" };
+  if (/armour|armadura|block|bloqueio|physical damage reduction/.test(s)) return { ico: "armour", col: "var(--gold)" };
+  if (/\bmana\b/.test(s)) return { ico: "drop", col: "#5a9cff" };
+  if (/spirit|esp[íi]rito/.test(s)) return { ico: "spirit", col: "#c59bff" };
+  if (/movement speed|velocidade de movimento/.test(s)) return { ico: "boot", col: "#6ee7b7" };
+  if (/all attributes|todos os atributos/.test(s)) return { ico: "star", col: "var(--gold2)" };
+  if (/strength|for[çc]a/.test(s)) return { ico: "str", col: "#f08060" };
+  if (/dexterity|destreza|accuracy|precis[ãa]o/.test(s)) return { ico: "dex", col: "#66e09a" };
+  if (/intelligence|intelig[êe]ncia/.test(s)) return { ico: "int", col: "#69baff" };
+  if (/critical|cr[íi]tico/.test(s)) return { ico: "spark", col: "#fde047" };
+  if (/attack speed|cast speed|velocidade de ataque|velocidade de conjura/.test(s)) return { ico: "dex", col: "#38bdf8" };
+  if (/level of all|n[íi]vel de todas|skill gem|gema de habilidade/.test(s)) return { ico: "star", col: "#c084fc" };
+  if (/flask|frasco|charm|patu[áa]|charge|carga/.test(s)) return { ico: "flask", col: "#fb923c" };
+  if (/rarity|raridade|quantity|quantidade/.test(s)) return { ico: "coin", col: "#facc15" };
+  if (/rune|runa|socket|engaste|corrupt|corromp/.test(s)) return { ico: "rune", col: "#7ce8c8" };
+  if (/damage|dano|physical|f[íi]sico|spell|magia|elemental/.test(s)) return { ico: "wp", col: "#f59e0b" };
+  return { ico: "star", col: "var(--mut)" };
+}
+
+function getResBadges(item: ItemData): Array<{ key: string; ico: string; col: string; label: string; val: number }> {
+  const s = parseItemModStats(item.m);
+  const out: Array<{ key: string; ico: string; col: string; label: string; val: number }> = [];
+  if (s.fire > 0) out.push({ key: "fire", ico: "fire", col: "var(--fire)", label: "Fogo", val: s.fire });
+  if (s.cold > 0) out.push({ key: "cold", ico: "cold", col: "var(--cold)", label: "Gelo", val: s.cold });
+  if (s.light > 0) out.push({ key: "light", ico: "light", col: "var(--light)", label: "Raio", val: s.light });
+  if (s.chaos > 0) out.push({ key: "chaos", ico: "chaos", col: "var(--chaos)", label: "Caos", val: s.chaos });
+  return out;
+}
+
+function slotResDotsHtml(item: ItemData | null): string {
+  if (!item) return "";
+  const list = getResBadges(item);
+  if (!list.length) return "";
+  return `<span class="slot-res-dots" aria-hidden="true">${list.map(r => `<i style="background:${r.col}" title="${r.label} +${r.val}%"></i>`).join("")}</span>`;
 }
 
 // Prioridade: ícone oficial da API GGG -> ícone .webp de repoe-fork/poe2 -> arte SVG offline
@@ -77,7 +127,7 @@ export function renderGear(ui: GearUiState): void {
     const idx = ui.entries.push({ slotKey, label, item, icon }) - 1;
     const color = item ? RARITY_COLOR[item.r] : "#888";
     const nm = item ? (isPt ? translatePtText(item.n) : item.n) : "";
-    return `<button type="button" class="slot ${extraClass} ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon, slotKey)}</button>`;
+    return `<button type="button" class="slot ${extraClass} ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon, slotKey)}${slotResDotsHtml(item)}</button>`;
   };
 
   const dollHtml = Object.entries(SLOTS).map(([k, cfg]) => {
@@ -142,15 +192,27 @@ export function renderGear(ui: GearUiState): void {
       const cleanSlot = selected.slotKey.replace(" Swap", "");
       const tradeSlot = TRADE_CATEGORIES[cleanSlot] ? cleanSlot : "Ring";
       const tradeUrl = buildTradeUrl(tradeSlot, rec.profile.league, "budget");
+      const resBadges = getResBadges(item);
+      const resStripHtml = resBadges.length
+        ? `<div class="det-res-strip" aria-label="Resistências do item">
+            ${resBadges.map(r => `<span class="det-res-pill" style="--rc:${r.col}">${uiIc(r.ico)}<b>+${r.val}%</b><small>${esc(r.label)}</small></span>`).join("")}
+          </div>`
+        : `<div class="det-res-strip"><span class="det-res-empty">${uiIc("shield")} Sem resistências neste item</span></div>`;
+
       detHtml = `
         <div class="det-head">
           <div class="det-thumb" style="--r:${color}">${slotImageHtml(item, selected.icon, selected.slotKey)}</div>
           <div class="det-title">
             <strong style="--r:${color}">${esc(nm)}</strong>
             <div class="det-base">${esc(selected.label)}${base ? ` · ${esc(base)}` : ""} · ${esc(item.r)}</div>
+            ${resStripHtml}
           </div>
         </div>
-        <ul class="det-mods">${item.m.map(m => `<li>${esc(isPt ? translatePtText(m) : m)}</li>`).join("")}</ul>
+        <ul class="det-mods">${item.m.map(m => {
+          const text = isPt ? translatePtText(m) : m;
+          const af = classifyAffix(text);
+          return `<li style="--mc:${af.col}"><span class="mod-ico">${uiIc(af.ico)}</span><span class="mod-txt">${esc(text)}</span></li>`;
+        }).join("")}</ul>
         <div class="det-actions">
           <a class="btn-xs btn-link" href="${esc(tradeUrl)}" target="_blank" rel="noopener">${esc(tr(lang, "upgradesTrade"))}</a>
           <button type="button" class="btn-xs" data-ask-orio="trade">${esc(tr(lang, "askOrio"))}</button>

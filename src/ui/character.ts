@@ -295,9 +295,9 @@ export function renderCharacter(ui: CharacterUiState): void {
     </section>
 
     <section>
-      <h2>Atos &amp; Missões <span class="badge">Toque em um ato</span></h2>
+      <h2>Atos 1–6 &amp; Pós-Campanha <span class="badge">Toque para abrir</span></h2>
       <div class="act-grid">
-        ${Object.keys(ACT_META).map(Number).map(num => {
+        ${[1, 2, 3, 4, 5, 6].map(num => {
           const m = ACT_META[num];
           const a = camp.byAct[num];
           return `
@@ -309,6 +309,22 @@ export function renderCharacter(ui: CharacterUiState): void {
             </button>`;
         }).join("")}
       </div>
+      ${(() => {
+        const em = ACT_META[7];
+        const ea = camp.byAct[7];
+        return `
+          <div class="act-endgame-sep"><span>${uiIc("trophy")} ${lang === "en" ? "Endgame · Post-Campaign" : "Endgame · Pós-Campanha"}</span></div>
+          <button type="button" class="act-card act-card-endgame ${ea.pct === 100 ? "done" : ""} ${actNum === 7 ? "active" : ""}" data-select-act="7">
+            <div class="act-endgame-left">
+              <div class="act-card-top">${uiIc(em.ico)}<strong>${esc(lang === "en" ? em.en : em.title)}</strong></div>
+              <small>${esc(em.sub)} · ${ea.done}/${ea.total} bônus permanentes</small>
+            </div>
+            <div class="act-endgame-right">
+              <span class="act-pct">${ea.pct}%</span>
+              <div class="prog-track"><div class="prog-fill" style="width:${ea.pct}%"></div></div>
+            </div>
+          </button>`;
+      })()}
 
       <div class="act-detail-panel">
         <div class="act-detail-head">
@@ -317,7 +333,7 @@ export function renderCharacter(ui: CharacterUiState): void {
             <div class="mut" style="font-size:.78rem">${actData.done}/${actData.total} (${actData.pct}%)</div>
           </div>
           <div class="row" style="gap:4px">
-            <button type="button" class="btn-xs" data-act-all="${actNum}" data-val="1">${esc(tr(lang, "markAct"))}</button>
+            <button type="button" class="btn-xs" data-act-all="${actNum}" data-val="1">${actNum >= 7 ? (lang === "en" ? "Mark all" : "Marcar tudo") : esc(tr(lang, "markAct"))}</button>
             <button type="button" class="btn-xs" data-act-all="${actNum}" data-val="0">${esc(tr(lang, "clear"))}</button>
           </div>
         </div>

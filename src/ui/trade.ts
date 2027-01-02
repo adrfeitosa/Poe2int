@@ -1,3 +1,4 @@
+import { formatActLabel } from "../data/campaign";
 import { translatePtText, tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
 import { SLOTS } from "../data/slots";
@@ -113,7 +114,7 @@ export function renderTrade(ui: TradeUiState, onChange: () => void): void {
       ${freeResBuffs.length ? `
         <div class="cap-box" style="border-color:#e2b65c66">
           <strong>Antes de gastar Exalted:</strong> pegue grátis na campanha —
-          ${freeResBuffs.map(q => `Ato ${q.act}: ${esc(q.name)} (${esc(q.eff)})`).join(" · ")}
+          ${freeResBuffs.map(q => `${esc(formatActLabel(q.act, lang))}: ${esc(q.name)} (${esc(q.eff)})`).join(" · ")}
         </div>` : ""}
 
       <h3>Slots com maior ganho custo-benefício (Orio)</h3>
