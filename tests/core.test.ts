@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildDefaultQuests, CAMPAIGN_CATALOG, computeCampaignSummary, mergeCampaignDefaults } from "../src/data/campaign";
+import { formatClassLabel, resolveClassMeta } from "../src/data/classes";
 import { formatCompactNumber, translateGemName } from "../src/data/i18n";
 import { buildTradeUrl, comparePastedItem, looksLikePastedItem, parseItemModStats } from "../src/services/orio";
-import { matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
+import { extractAccountFromNinjaUrl, matchNinjaRewards, parseGggCharacterJson, parseNinjaCharacterJson } from "../src/services/parser";
 import { createEmptyChar, store } from "../src/services/store";
 
 describe("Campaign PoE2 1.0", () => {
@@ -136,5 +137,37 @@ describe("Orio AI Engine", () => {
     expect(cmp.text).toContain("UPGRADE FORTE");
     const tradeUrl = buildTradeUrl("Ring", "Conquerors of Wraeclast", "budget");
     expect(tradeUrl).toContain("Conquerors%20of%20Wraeclast");
+  });
+});
+
+describe("Class icons, exclusive gear & GGG account", () => {
+  it("resolves base class, ascendancy and exclusive slots accurately", () => {
+    const assassin = resolveClassMeta("Assassin");
+    expect(assassin.basePt).toBe("Sombra");
+    expect(assassin.ascPt).toBe("Assassino");
+    expect(assassin.iconKey).toBe("class_assassin");
+    expect(assassin.exclusive).toBe("prospero");
+    expect(formatClassLabel(assassin, "pt")).toBe("Sombra · Assassino");
+    expect(formatClassLabel(assassin, "en")).toBe("Shadow · Assassin");
+
+    const invoker = resolveClassMeta("Invoker");
+    expect(invoker.basePt).toBe("Monge");
+    expect(invoker.ascPt).toBe("Invocador");
+    expect(invoker.iconKey).toBe("class_monk");
+    expect(invoker.exclusive).toBe("monk_runes");
+
+    const weaver = resolveClassMeta("Stormweaver");
+    expect(weaver.baseEn).toBe("Sorceress");
+    expect(weaver.exclusive).toBeNull();
+  });
+
+  it("extracts GGG account from poe.ninja URL and clears notas", () => {
+    const url = "https://poe.ninja/pt-br/poe2/profile/DriiFeitosa%231234/Conquerors/character/MyChar";
+    expect(extractAccountFromNinjaUrl(url)).toBe("DriiFeitosa#1234");
+    const res = parseNinjaCharacterJson({
+      character: { name: "MyChar", level: 90, ascendancy: "Assassin", ninjaUrl: url }
+    });
+    expect(res.account).toBe("DriiFeitosa#1234");
+    expect(res.char.notas).toBe("");
   });
 });

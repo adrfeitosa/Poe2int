@@ -49,8 +49,9 @@ button[aria-pressed=true]{border:1.5px solid var(--gold);color:var(--gold);backg
 .brand-logo{border-radius:7px;box-shadow:0 0 12px #e2b65c33}
 .header-actions{display:flex;align-items:center;gap:6px}
 .icon-btn{min-width:40px;min-height:36px;padding:4px 8px;font-size:1.08rem}
-.sync-pill{display:flex;align-items:center;gap:6px;border-radius:999px;font-size:.78rem;padding:4px 10px;min-height:34px}
-.sync-pill i{width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.sync-pill{display:flex;align-items:center;gap:6px;border-radius:999px;font-size:.78rem;padding:4px 10px;min-height:34px;max-width:170px}
+.sync-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sync-pill i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--warn);box-shadow:0 0 8px var(--warn)}
 .sync-pill.ok i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
 
 section{
@@ -82,23 +83,46 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
 
 /* ===== HERO HUD MODULAR ===== */
 .hero-card{
-  background:radial-gradient(440px 200px at 14% 0%,#e2b65c1a,transparent 65%),
-             linear-gradient(170deg,#161d2e,#0b0f17);
-  border-color:#5a492b
+  background:radial-gradient(460px 210px at 14% 0%,#e2b65c22,transparent 65%),
+             linear-gradient(170deg,#171e30,#0b0f17);
+  border-color:#64502d
 }
-.hero-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.hero-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.hero-id-btn{
+  flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;
+  padding:4px 6px 4px 2px;min-height:0;border:1px solid transparent;border-radius:12px;
+  background:transparent;color:inherit
+}
+.hero-id-btn:hover{border-color:#e2b65c44;background:#e2b65c0c}
 .hero-crest{
-  width:46px;height:46px;border-radius:12px;flex:none;display:grid;place-items:center;
-  background:radial-gradient(circle at 35% 30%,#3b2e19,#141926 78%);
-  border:1.5px solid #e2b65c88;box-shadow:0 0 14px #e2b65c26
+  position:relative;width:54px;height:54px;border-radius:14px;flex:none;display:grid;place-items:center;
+  background:radial-gradient(circle at 32% 24%,#433319,#151b29 76%);
+  border:1.5px solid #e2b65c88;box-shadow:0 0 16px #e2b65c24,inset 0 0 12px #00000066
 }
-.hero-crest .ui-ico{width:24px;height:24px;color:var(--gold2)}
-.hero-title{min-width:0;flex:1}
+.hero-crest.active{border-color:#f4d075;box-shadow:0 0 18px #e2b65c38,inset 0 0 10px #e2b65c1a}
+.hero-crest .ui-ico{width:28px;height:28px;color:var(--gold2)}
+.hero-lvl-pill{
+  position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);
+  padding:1px 6px;border-radius:999px;font-size:.66rem;font-weight:800;line-height:1.25;letter-spacing:.02em;
+  background:linear-gradient(135deg,#f6d684,#b58024);color:#0b0e14;
+  border:1px solid #fff0be;box-shadow:0 3px 8px #000000aa;white-space:nowrap
+}
+.hero-title{min-width:0;flex:1;padding-bottom:2px}
 .hero-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.hero-name-row b{font:700 1.4rem Alegreya,serif;color:var(--gold);line-height:1.08}
-.hero-meta{font-size:.82rem;color:var(--mut);display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
-.hero-actions{display:flex;gap:4px;flex:none}
-.hero-actions button{min-height:34px;padding:4px 8px;font-size:.78rem;border-radius:9px}
+.hero-name-row b{font:700 1.38rem Alegreya,serif;color:var(--gold2);line-height:1.05;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.hero-src-chip{
+  font-size:.65rem;font-weight:700;letter-spacing:.03em;padding:1px 7px;border-radius:999px;
+  border:1px solid #e2b65c66;color:var(--gold);background:#e2b65c14;line-height:1.35
+}
+.hero-src-chip.ggg{border-color:#3ddc8466;color:var(--ok);background:#3ddc8412}
+.hero-class-line{font-size:.86rem;font-weight:700;color:var(--ink);line-height:1.2;margin-top:2px}
+.hero-meta{font-size:.76rem;color:var(--mut);display:flex;gap:5px;flex-wrap:wrap;margin-top:1px}
+.hero-toggle-btn{
+  width:40px;height:40px;min-height:40px;padding:0;flex:none;border-radius:11px;
+  display:grid;place-items:center;background:#101622;border:1px solid #3c4356
+}
+.hero-toggle-btn .ui-ico{width:19px;height:19px;color:var(--gold)}
+.hero-toggle-btn[aria-pressed=true]{background:#e2b65c20;border-color:var(--gold)}
 
 .hero-profile-bar{
   display:flex;align-items:center;gap:6px;margin-bottom:10px;padding:5px 8px;
@@ -190,6 +214,39 @@ svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-li
 .slot[aria-pressed=true]{border-color:#ffe5a3!important;box-shadow:0 0 0 2px #e2b65c88,0 0 16px var(--r,#e2b65c)}
 .jw{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .jw .slot{width:48px;height:48px}
+.exclusive-gear{
+  margin:12px auto 4px;max-width:460px;padding:10px 12px;border-radius:13px;
+  border:1px solid #4e3f25;background:radial-gradient(circle at 50% 0%,#e2b65c14,transparent 70%),#0b0f18
+}
+.exclusive-gear.monk-runes{
+  border-color:#2f6c68;background:radial-gradient(circle at 50% 45%,#4ad8b714,transparent 72%),#091015
+}
+.exclusive-head{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.exclusive-head .ui-ico{width:20px;height:20px}
+.exclusive-gear.monk-runes .exclusive-head .ui-ico{color:#7ce8c8}
+.exclusive-head strong{display:block;font-size:.88rem;color:var(--gold2);line-height:1.15}
+.exclusive-gear.monk-runes .exclusive-head strong{color:#9ff3dc}
+.exclusive-head small{display:block;font-size:.72rem;color:var(--mut)}
+.coin-slots{display:flex;justify-content:center;gap:18px;padding:2px 0 4px}
+.coin-slot-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+.coin-slot-wrap span{font-size:.7rem;font-weight:700;color:var(--gold);opacity:.85}
+.coin-slot{width:58px;height:58px;border-radius:50%;border-color:#7d5e24;background:radial-gradient(circle at 38% 30%,#2d2415,#0c0a07 82%)}
+.coin-slot.on{border-color:#f4d075;box-shadow:0 0 14px #e2b65c44,inset 0 0 10px #00000080}
+.rune-doll{
+  display:grid;grid-template-columns:54px 58px 54px;grid-template-rows:52px 54px 52px;
+  gap:6px;place-items:center;justify-content:center;padding:4px 0
+}
+.rune-top{grid-column:2;grid-row:1}
+.rune-left{grid-column:1;grid-row:2}
+.rune-core{
+  grid-column:2;grid-row:2;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle,#1e3b3f,#0a1317);border:1px solid #5ac9b255;box-shadow:0 0 14px #4ad8b722
+}
+.rune-core .ui-ico{width:24px;height:24px;color:#8ef0d4}
+.rune-right{grid-column:3;grid-row:2}
+.rune-bottom{grid-column:2;grid-row:3}
+.rune-slot{width:48px;height:48px;border-radius:12px;border-color:#356565;background:radial-gradient(circle at 50% 45%,#172a30,#090f13 85%)}
+.rune-slot.on{border-color:#7ce8c8;box-shadow:0 0 12px #58e3be40,inset 0 0 10px #00000088}
 .sw{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
 .sw button{min-height:34px;min-width:44px;padding:2px 12px;font-weight:700}
 

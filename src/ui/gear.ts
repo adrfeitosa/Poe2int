@@ -1,5 +1,6 @@
+import { resolveClassMeta } from "../data/classes";
 import { translatePtText, tr } from "../data/i18n";
-import { ART_SVGS, artIc } from "../data/icons";
+import { ART_SVGS, artIc, uiIc } from "../data/icons";
 import { RARITY_COLOR, SLOTS } from "../data/slots";
 import { buildTradeUrl, TRADE_CATEGORIES } from "../services/orio";
 import { store } from "../services/store";
@@ -36,6 +37,29 @@ function attachImgFallbacks(container: HTMLElement): void {
   });
 }
 
+function findMatchingItems(items: Record<string, ItemData>, preferredKeys: string[], pattern: RegExp, count: number): Array<{ key: string; item: ItemData | null }> {
+  const used = new Set<string>();
+  const out: Array<{ key: string; item: ItemData | null }> = [];
+  for (const k of preferredKeys) {
+    if (out.length >= count) break;
+    if (items[k]) {
+      used.add(k);
+      out.push({ key: k, item: items[k] });
+    }
+  }
+  for (const [k, item] of Object.entries(items)) {
+    if (out.length >= count) break;
+    if (!used.has(k) && pattern.test(k)) {
+      used.add(k);
+      out.push({ key: k, item });
+    }
+  }
+  while (out.length < count) {
+    out.push({ key: preferredKeys[out.length] ?? `Slot ${out.length + 1}`, item: null });
+  }
+  return out;
+}
+
 export function renderGear(ui: GearUiState): void {
   const host = byId("gear");
   if (!host) return;
@@ -44,13 +68,14 @@ export function renderGear(ui: GearUiState): void {
   const rec = store.active();
   const it = rec.char.itens;
   const isPt = lang === "pt" && store.state.translateItems;
+  const classMeta = resolveClassMeta(rec.char.classe, rec.char.baseClasse);
   ui.entries = [];
 
-  const pushBtn = (slotKey: string, item: ItemData | null, icon: string, label: string, style = ""): string => {
+  const pushBtn = (slotKey: string, item: ItemData | null, icon: string, label: string, style = "", extraClass = ""): string => {
     const idx = ui.entries.push({ slotKey, label, item, icon }) - 1;
     const color = item ? RARITY_COLOR[item.r] : "#888";
     const nm = item ? (isPt ? translatePtText(item.n) : item.n) : "";
-    return `<button type="button" class="slot ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon)}</button>`;
+    return `<button type="button" class="slot ${extraClass} ${item ? "on" : ""}" data-gear-idx="${idx}" style="${style}${item ? `;--r:${color}` : ""}" aria-label="${esc(label + (nm ? `: ${nm}` : ""))}" aria-pressed="${ui.selectedIndex === idx}">${slotImageHtml(item, icon)}</button>`;
   };
 
   const dollHtml = Object.entries(SLOTS).map(([k, cfg]) => {
@@ -58,6 +83,46 @@ export function renderGear(ui: GearUiState): void {
     const key = ui.set === 2 && k.startsWith("Weapon") ? `${k} Swap` : k;
     return pushBtn(key, it[key] ?? null, cfg.icon, label, `grid-column:${cfg.col};grid-row:${cfg.row}/span ${cfg.span}`);
   }).join("");
+
+  let exclusiveHtml = "";
+  if (classMeta.exclusive === "prospero") {
+    const coins = findMatchingItems(it, ["Prospero Coin 1", "Prospero Coin 2"], /prospero|coin|moeda/i, 2);
+    exclusiveHtml = `
+      <div class="exclusive-gear prospero">
+        <div class="exclusive-head">
+          ${uiIc("coin")}
+          <div>
+            <strong>${esc(tr(lang, "prosperoTitle"))}</strong>
+            <small>${esc(tr(lang, "prosperoSub"))}</small>
+          </div>
+        </div>
+        <div class="coin-slots">
+          ${coins.map((c, idx) => {
+            const lbl = `${tr(lang, "prosperoSlot")} ${idx + 1}`;
+            return `<div class="coin-slot-wrap">${pushBtn(c.key, c.item, "coin", lbl, "", "coin-slot")}<span>#${idx + 1}</span></div>`;
+          }).join("")}
+        </div>
+      </div>`;
+  } else if (classMeta.exclusive === "monk_runes") {
+    const runes = findMatchingItems(it, ["Rune 1", "Rune 2", "Rune 3", "Rune 4"], /rune|runa/i, 4);
+    exclusiveHtml = `
+      <div class="exclusive-gear monk-runes">
+        <div class="exclusive-head">
+          ${uiIc("rune")}
+          <div>
+            <strong>${esc(tr(lang, "monkRunesTitle"))}</strong>
+            <small>${esc(tr(lang, "monkRunesSub"))}</small>
+          </div>
+        </div>
+        <div class="rune-doll" aria-label="${esc(tr(lang, "monkRunesTitle"))}">
+          <div class="rune-pos rune-top">${pushBtn(runes[0].key, runes[0].item, "rune", `${tr(lang, "runeSlot")} 1`, "", "rune-slot")}</div>
+          <div class="rune-pos rune-left">${pushBtn(runes[1].key, runes[1].item, "rune", `${tr(lang, "runeSlot")} 2`, "", "rune-slot")}</div>
+          <div class="rune-core" aria-hidden="true">${uiIc("class_monk")}</div>
+          <div class="rune-pos rune-right">${pushBtn(runes[2].key, runes[2].item, "rune", `${tr(lang, "runeSlot")} 3`, "", "rune-slot")}</div>
+          <div class="rune-pos rune-bottom">${pushBtn(runes[3].key, runes[3].item, "rune", `${tr(lang, "runeSlot")} 4`, "", "rune-slot")}</div>
+        </div>
+      </div>`;
+  }
 
   const jewelItems: (ItemData | null)[] = rec.char.joias.length ? rec.char.joias : [null, null, null, null];
   const jewelsHtml = jewelItems.map(j => pushBtn("Jewel", j, "jewel", tr(lang, "jewels"))).join("");
@@ -91,15 +156,9 @@ export function renderGear(ui: GearUiState): void {
     }
   }
 
-  const srcBadge = rec.char.source === "ggg"
-    ? `<span class="badge ok">API GGG</span>`
-    : rec.char.source === "ninja"
-      ? `<span class="badge gold">poe.ninja</span>`
-      : "";
-
   host.innerHTML = `
     <div class="sec-head-row">
-      <h2>${esc(tr(lang, "gear"))} ${srcBadge}</h2>
+      <h2>${esc(tr(lang, "gear"))}</h2>
     </div>
     <div class="sw">
       <button type="button" data-gear-set="1" aria-pressed="${ui.set === 1}">I</button>
@@ -107,6 +166,7 @@ export function renderGear(ui: GearUiState): void {
     </div>
     <div id="eq">
       <div class="doll">${dollHtml}</div>
+      ${exclusiveHtml}
       <h3>${esc(tr(lang, "jewels"))}</h3>
       <div class="jw">${jewelsHtml}</div>
     </div>

@@ -81,7 +81,16 @@ export const I18N = {
     activeGems: "Ativas",
     withDps: "Com DPS",
     dpsLabel: "DPS",
-    avgDmgLabel: "Dano médio"
+    avgDmgLabel: "Dano médio",
+    gggAccount: "Conta GGG",
+    levelShort: "Nv.",
+    heroModulesTitle: "Configurar módulos do card",
+    prosperoTitle: "Moedas de Prospero",
+    prosperoSub: "Exclusivo · Assassino",
+    prosperoSlot: "Moeda de Prospero",
+    monkRunesTitle: "Runas do Monge",
+    monkRunesSub: "Exclusivo · Monge",
+    runeSlot: "Runa"
   },
   en: {
     flag: "🇺🇸",
@@ -163,7 +172,16 @@ export const I18N = {
     activeGems: "Active",
     withDps: "With DPS",
     dpsLabel: "DPS",
-    avgDmgLabel: "Avg hit"
+    avgDmgLabel: "Avg hit",
+    gggAccount: "GGG Account",
+    levelShort: "Lv.",
+    heroModulesTitle: "Configure card modules",
+    prosperoTitle: "Prospero Coins",
+    prosperoSub: "Exclusive · Assassin",
+    prosperoSlot: "Prospero Coin",
+    monkRunesTitle: "Monk Runes",
+    monkRunesSub: "Exclusive · Monk",
+    runeSlot: "Rune"
   }
 } as const;
 

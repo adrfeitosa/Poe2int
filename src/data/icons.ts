@@ -35,7 +35,20 @@ export const ICONS: Record<string, string> = {
   back: "M38 14 22 30 38 46M24 30H48",
   home: "M10 29 30 12 50 29M16 25V48H26V36H34V48H44V25",
   plug: "M22 10V22M38 10V22M16 22H44V30A14 14 0 0 1 30 44V52",
-  cloud: "M18 44H44a10 10 0 0 0 1-20 14 14 0 0 0-27-2A11 11 0 0 0 18 44Z"
+  cloud: "M18 44H44a10 10 0 0 0 1-20 14 14 0 0 0-27-2A11 11 0 0 0 18 44Z",
+  sliders: "M10 18H50M10 30H50M10 42H50M22 12V24M38 24V36M26 36V48",
+  coin: "M30 8a22 22 0 1 0 .1 0M30 16a14 14 0 1 0 .1 0M30 22v16M25 27h10",
+  rune: "M30 6 48 18V42L30 54 12 42V18ZM30 14V46M21 24 30 14 39 24M21 36 30 26 39 36",
+  class_shadow: "M30 8 44 26 34 38 46 52 30 46 14 52 26 38 16 26ZM22 26H38",
+  class_assassin: "M46 8 18 36M14 40 24 30M10 50 20 40M30 10 38 22 26 34 14 26Z",
+  class_monk: "M30 8a8 8 0 1 0 .1 0M14 50C14 36 20 26 30 26S46 36 46 50M12 22 30 34 48 22M30 18V54",
+  class_ranger: "M16 10Q44 30 16 50M16 10V50M14 30H52M42 22 52 30 42 38",
+  class_witch: "M30 8 38 26 52 30 38 36 30 54 22 36 8 30 22 26ZM22 18a10 10 0 0 0 16 0",
+  class_sorceress: "M30 6 36 20 50 14 40 28 54 36 36 38 30 54 24 38 6 36 20 28 10 14 24 20Z",
+  class_warrior: "M16 10H44V26L30 40 16 26ZM30 38V54M12 18 30 8 48 18M20 50H40",
+  class_mercenary: "M10 28H42L52 22V34L42 28M18 16H36V28H18ZM20 28 14 48M32 28 38 42",
+  class_huntress: "M12 52 46 10M36 10H46V20M18 28 32 42M16 16 44 44",
+  class_druid: "M30 52V28M30 28C16 28 10 18 12 8 22 10 30 18 30 28ZM30 28C44 28 50 18 48 8 38 10 30 18 30 28ZM18 46H42"
 };
 
 // Artes ilustradas offline para slots do boneco (fallback quando API GGG / poe.ninja não enviar ícone)
@@ -50,7 +63,9 @@ export const ART_SVGS: Record<string, string> = {
   ring: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffe49e"/><stop offset="100%" stop-color="#875b17"/></linearGradient><radialGradient id="rgem" cx="40%" cy="30%" r="70%"><stop offset="0%" stop-color="#b8f1ff"/><stop offset="55%" stop-color="#3c8ed6"/><stop offset="100%" stop-color="#13345e"/></radialGradient></defs><circle cx="32" cy="37" r="16" fill="none" stroke="url(#rg)" stroke-width="6.5"/><path d="M24 19 32 9 40 19 32 26Z" fill="url(#rgem)" stroke="#ffe49e" stroke-width="1.8"/></svg>`,
   flask: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="liq" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5c95c"/><stop offset="100%" stop-color="#a84919"/></linearGradient><linearGradient id="gls" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#d9e8ff" stop-opacity=".45"/><stop offset="100%" stop-color="#7c96bd" stop-opacity=".2"/></linearGradient></defs><path d="M25 8h14v12c11 8 11 22 7 31-3 5-8 7-14 7s-11-2-14-7c-4-9-4-23 7-31Z" fill="url(#gls)" stroke="#e2b65c" stroke-width="2"/><path d="M16 36h32c1 6 0 11-3 15-3 4-7 6-13 6s-10-2-13-6c-3-4-4-9-3-15Z" fill="url(#liq)"/><rect x="23" y="5" width="18" height="6" rx="2" fill="#8b5c28" stroke="#f0cd76" stroke-width="1.2"/></svg>`,
   charm: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6v10M20 16h24l-6 15 10 13-16 14-16-14 10-13Z" fill="#3a2c4f" stroke="#e2b65c" stroke-width="2" stroke-linejoin="round"/><circle cx="32" cy="40" r="6" fill="#c084fc" stroke="#f3e8ff" stroke-width="1.2"/></svg>`,
-  jewel: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 12h28l10 16-24 28L8 28Z" fill="#2d7a9c" stroke="#9be7ff" stroke-width="2" stroke-linejoin="round"/><path d="M8 28h48M22 28l10 28 10-28" fill="none" stroke="#e0f7ff" stroke-width="1.3" opacity=".65"/></svg>`
+  jewel: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 12h28l10 16-24 28L8 28Z" fill="#2d7a9c" stroke="#9be7ff" stroke-width="2" stroke-linejoin="round"/><path d="M8 28h48M22 28l10 28 10-28" fill="none" stroke="#e0f7ff" stroke-width="1.3" opacity=".65"/></svg>`,
+  coin: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="cface" cx="38%" cy="32%" r="68%"><stop offset="0%" stop-color="#fff4bf"/><stop offset="48%" stop-color="#e2a83c"/><stop offset="100%" stop-color="#764b10"/></radialGradient></defs><circle cx="32" cy="32" r="24" fill="url(#cface)" stroke="#ffe8a3" stroke-width="2.4"/><circle cx="32" cy="32" r="17" fill="none" stroke="#7d4f12" stroke-width="1.8" opacity=".8"/><path d="M32 19 41 32 32 45 23 32Z" fill="#5e390a" stroke="#ffebae" stroke-width="1.6"/><circle cx="32" cy="32" r="3.2" fill="#fff0b5"/></svg>`,
+  rune: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="rstone" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2c4e59"/><stop offset="55%" stop-color="#182a34"/><stop offset="100%" stop-color="#0b141a"/></linearGradient></defs><path d="M32 7 50 20V44L32 57 14 44V20Z" fill="url(#rstone)" stroke="#7ce8c8" stroke-width="2.2" stroke-linejoin="round"/><path d="M32 15V49M22 25 32 15 42 25M22 39 32 29 42 39" fill="none" stroke="#c8fff0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 };
 
 export function uiIc(name: string): string {

@@ -1,4 +1,5 @@
 import { computeCampaignSummary } from "../data/campaign";
+import { formatClassLabel, resolveClassMeta } from "../data/classes";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
 import { DEFAULT_LEAGUE } from "../data/slots";
@@ -24,6 +25,10 @@ export function renderHero(ui: HeroUiState): void {
   const pen = Number.isFinite(Number(prof.resPenalty)) ? Number(prof.resPenalty) : 0;
   const eff = (v: number | null) => (v !== null && Number.isFinite(v) ? v + pen : null);
   const profiles = store.state.profiles;
+  const classMeta = resolveClassMeta(c.classe, c.baseClasse);
+  const classLabel = formatClassLabel(classMeta, lang);
+  const srcLabel = c.source === "ggg" ? "API GGG" : (c.source === "ninja" ? "poe.ninja" : "");
+  const lvlText = c.hasData && c.nivel !== null ? `${tr(lang, "levelShort")}${c.nivel}` : "";
 
   const rings = [
     { key: "fogo", label: tr(lang, "fire"), ico: "fire", raw: c.fogo, val: eff(c.fogo), col: "var(--fire)", cap: 75 },
@@ -36,14 +41,14 @@ export function renderHero(ui: HeroUiState): void {
     ? `<div class="hero-profile-bar">
         ${uiIc("user")}
         <select id="hero-prof-sel" aria-label="Selecionar personagem">
-          ${profiles.map(p => `<option value="${esc(p.id)}" ${p.id === store.state.activeProfileId ? "selected" : ""}>${esc(p.profile.name)} (Nv.${esc(p.char.nivel ?? "–")})</option>`).join("")}
+          ${profiles.map(p => `<option value="${esc(p.id)}" ${p.id === store.state.activeProfileId ? "selected" : ""}>${esc(p.profile.name)} (${tr(lang, "levelShort")}${esc(p.char.nivel ?? "–")})</option>`).join("")}
         </select>
         <button type="button" class="btn-xs" data-new-prof title="Novo personagem">+</button>
       </div>`
     : "";
 
   const modPanel = ui.showCfg
-    ? `<div class="hero-mod-panel" aria-label="Configurar módulos do card">
+    ? `<div class="hero-mod-panel" aria-label="${esc(tr(lang, "heroModulesTitle"))}">
         ${([
           ["defenses", tr(lang, "defenses")],
           ["resists", tr(lang, "resists")],
@@ -57,22 +62,25 @@ export function renderHero(ui: HeroUiState): void {
 
   const header = `
     <div class="hero-head">
-      <div class="hero-crest">${uiIc(c.classe ? "shield" : "user")}</div>
-      <div class="hero-title">
-        <div class="hero-name-row">
-          <b>${esc(prof.name)}</b>
-          ${c.hasData ? `<span class="badge gold">Nv.${esc(c.nivel)}</span>` : `<span class="badge warn">${esc(tr(lang, "noData"))}</span>`}
+      <button type="button" class="hero-id-btn" data-open-view="char" data-open-ctab="attrs" aria-label="${esc(`${prof.name} · ${tr(lang, "char")}`)}">
+        <div class="hero-crest ${c.hasData ? "active" : ""}">
+          ${uiIc(c.hasData ? classMeta.iconKey : "user")}
+          ${lvlText ? `<span class="hero-lvl-pill">${esc(lvlText)}</span>` : ""}
         </div>
-        <div class="hero-meta">
-          <span>${esc(c.classe || tr(lang, "noClass"))}</span>
-          <span>·</span>
-          <span>${esc(prof.league || c.liga || DEFAULT_LEAGUE)}</span>
+        <div class="hero-title">
+          <div class="hero-name-row">
+            <b>${esc(prof.name)}</b>
+            ${srcLabel ? `<span class="hero-src-chip ${c.source === "ggg" ? "ggg" : "ninja"}">${esc(srcLabel)}</span>` : (!c.hasData ? `<span class="badge warn">${esc(tr(lang, "noData"))}</span>` : "")}
+          </div>
+          <div class="hero-class-line">${esc(classLabel || tr(lang, "noClass"))}</div>
+          <div class="hero-meta">
+            <span>${esc(prof.league || c.liga || DEFAULT_LEAGUE)}</span>
+          </div>
         </div>
-      </div>
-      <div class="hero-actions">
-        <button type="button" id="btn-hero-cfg" aria-pressed="${ui.showCfg}" title="Configurar módulos">⚙</button>
-        <button type="button" data-open-view="char" data-open-ctab="attrs">${esc(tr(lang, "char"))} ›</button>
-      </div>
+      </button>
+      <button type="button" id="btn-hero-cfg" class="hero-toggle-btn" aria-pressed="${ui.showCfg}" aria-label="${esc(tr(lang, "heroModulesTitle"))}" title="${esc(tr(lang, "heroModulesTitle"))}">
+        ${uiIc("sliders")}
+      </button>
     </div>
     ${profBar}
     ${modPanel}
@@ -195,5 +203,5 @@ export function renderHero(ui: HeroUiState): void {
       </div>`;
   }
 
-  host.innerHTML = header + body + (c.notas ? `<p class="mut" style="margin:9px 0 0;font-size:.8rem">${esc(c.notas)}</p>` : "");
+  host.innerHTML = header + body;
 }

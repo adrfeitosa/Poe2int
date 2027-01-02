@@ -1,5 +1,5 @@
-export const APP_VERSION = "v4.1.1";
-export const APP_SW_CACHE = "exilio-v4.1.1";
+export const APP_VERSION = "v4.2.0";
+export const APP_SW_CACHE = "exilio-v4.2";
 
 export interface ChangelogEntry {
   ver: string;
@@ -10,9 +10,19 @@ export interface ChangelogEntry {
 
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
-    ver: "v4.1.1",
+    ver: "v4.2.0",
     date: "02/01/2027",
     current: true,
+    items: [
+      "Card do topo redesenhado: ícone exclusivo por classe PoE2, selo de nível integrado no brasão, Classe + Ascendência, origem do banco (poe.ninja / API GGG) e botão único de módulos (sem engrenagem).",
+      "Removida a mensagem 'Desde a última leitura' do card principal e do parser PoB.",
+      "Indicador do cabeçalho atualizado para exibir o nome da conta da GGG (extraído do link do poe.ninja ou configuração GGG).",
+      "Aba Equipamentos sem badge de origem e com encaixes exclusivos por classe: 2 Moedas de Prospero (Assassino) e boneco de Runas (Monge)."
+    ]
+  },
+  {
+    ver: "v4.1.1",
+    date: "02/01/2027",
     items: [
       "Menu ⋮ simplificado: removidos Personagem e Campanha & Buffs; renomeado para Fontes.",
       "Botão Voltar ao HUD e botão ← HUD redesenhados com ícones SVG dourados.",

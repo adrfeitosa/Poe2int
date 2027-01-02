@@ -229,6 +229,7 @@ class AppStore {
 
     this.change(rec => {
       rec.profile.name = result.name;
+      if (result.account) rec.profile.account = result.account;
       rec.profile.league = result.league;
       rec.char = result.char;
       if (result.asc.length) rec.asc = result.asc;
@@ -240,7 +241,7 @@ class AppStore {
 
   // Serialização usada pelo Google Drive sync (opcional)
   serializeForCloud(): string {
-    return JSON.stringify({ app: "Exílio", version: "4.1.0", data: this.state });
+    return JSON.stringify({ app: "Exílio", version: "4.2.0", data: this.state });
   }
 
   restoreFromCloud(text: string): string {

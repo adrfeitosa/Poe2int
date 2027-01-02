@@ -35,6 +35,11 @@ export function extractNameFromNinjaUrl(url: string): string {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
+export function extractAccountFromNinjaUrl(url: string): string {
+  const m = url.match(/\/profile\/([^/?#]+)/i);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
 export function emptyTree(): TreeInfo {
   return {
     totalNodes: null,
@@ -309,12 +314,6 @@ export function analyzePoBXml(xml: string, oldChar?: CharacterStats, penalty = 0
     hasData: true
   };
   c.compras = buildPurchases(c, penalty);
-
-  if (oldChar?.hasData && oldChar.nivel !== null && oldChar.vida !== null && c.vida !== null) {
-    const dn = level - oldChar.nivel;
-    const dv = c.vida - oldChar.vida;
-    c.notas = `Desde a última leitura: nível ${dn >= 0 ? "+" : ""}${dn}, vida ${dv >= 0 ? "+" : ""}${dv}.`;
-  }
   return c;
 }
 
@@ -358,6 +357,7 @@ function mapGggSlot(invId: string): string {
 export interface ParsedSourceResult {
   char: CharacterStats;
   name: string;
+  account?: string;
   league: string;
   asc: AscNode[];
 }
@@ -368,8 +368,10 @@ export function parseGggCharacterJson(payload: Record<string, unknown>, penalty 
     ? payload.character
     : payload) as Record<string, unknown>;
   const name = String(src.name ?? "Exilado");
+  const account = String(src.account ?? src.accountName ?? payload.account ?? "").trim();
   const league = String(src.league ?? DEFAULT_LEAGUE);
-  const classe = String(src.class ?? src.ascendancyClass ?? "");
+  const classe = String(src.ascendancyClass ?? src.class ?? "");
+  const baseClasse = String(src.baseClass ?? src.class ?? "");
   const level = Number(src.level ?? 1);
   const stats = (src.stats && typeof src.stats === "object" ? src.stats : {}) as Record<string, unknown>;
 
@@ -442,6 +444,7 @@ export function parseGggCharacterJson(payload: Record<string, unknown>, penalty 
   const char: CharacterStats = {
     nivel: Number.isFinite(level) ? level : null,
     classe,
+    baseClasse,
     ascPoints: numOrNull(passivesObj.ascendancyPoints) ?? (asc.length ? asc.length * 2 : null),
     liga: league,
     source: "ggg",
@@ -473,17 +476,17 @@ export function parseGggCharacterJson(payload: Record<string, unknown>, penalty 
       notables,
       masteries: null,
       jewelSockets: joias.length || null,
-      url: `https://www.pathofexile.com/account/view-profile/${encodeURIComponent(String(src.account ?? ""))}/characters`,
+      url: `https://www.pathofexile.com/account/view-profile/${encodeURIComponent(account)}/characters`,
       source: "ggg"
     },
     compras: [],
     data: new Date().toLocaleString("pt-BR"),
     quando: Date.now(),
-    notas: "Sincronizado via API oficial da GGG.",
+    notas: "",
     hasData: true
   };
   char.compras = buildPurchases(char, penalty);
-  return { char, name, league, asc };
+  return { char, name, account: account || undefined, league, asc };
 }
 
 // Lê JSON exportado do poe.ninja (com suporte a skillDetails/DPS, reforços, keystones e ícones)
@@ -500,6 +503,8 @@ export function parseNinjaCharacterJson(parsed: Record<string, unknown>, penalty
   };
 
   const name = String(src.name ?? src.nome ?? "Exilado");
+  const ninjaUrl = String(src.ninjaUrl ?? parsed.ninjaUrl ?? "");
+  const account = String(src.account ?? src.accountName ?? parsed.account ?? extractAccountFromNinjaUrl(ninjaUrl)).trim();
   const league = String(src.liga ?? src.league ?? DEFAULT_LEAGUE);
   const rawSkills = parsed.skills ?? parsed.skillDetails ?? src.skills;
   let skills: SkillGroup[] = [];
@@ -570,6 +575,7 @@ export function parseNinjaCharacterJson(parsed: Record<string, unknown>, penalty
   const char: CharacterStats = {
     nivel: num(src.nivel, src.level),
     classe: String(src.classe ?? src.ascendancy ?? src.class ?? ""),
+    baseClasse: String(src.baseClass ?? src.baseClasse ?? src.class ?? ""),
     ascPoints: num(rawTree.ascPoints, src.ascPoints),
     liga: league,
     source: "ninja",
@@ -601,7 +607,7 @@ export function parseNinjaCharacterJson(parsed: Record<string, unknown>, penalty
       notables: Array.isArray(rawTree.notables) ? rawTree.notables.map(String) : [],
       masteries: num(rawTree.masteries),
       jewelSockets: rawJewels.length || null,
-      url: String(rawTree.url ?? src.ninjaUrl ?? ""),
+      url: String(rawTree.url ?? ninjaUrl ?? ""),
       source: "ninja"
     },
     compras: [],
@@ -611,7 +617,7 @@ export function parseNinjaCharacterJson(parsed: Record<string, unknown>, penalty
     hasData: true
   };
   char.compras = buildPurchases(char, penalty);
-  return { char, name, league, asc };
+  return { char, name, account: account || undefined, league, asc };
 }
 
 export function matchNinjaRewards(text: string, rewards: QuestRewardState[]): { updated: QuestRewardState[]; matched: number } {

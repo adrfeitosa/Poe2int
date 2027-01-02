@@ -1,6 +1,7 @@
 import "./styles.css";
 import { tr } from "./data/i18n";
 import { uiIc } from "./data/icons";
+import { extractAccountFromNinjaUrl } from "./services/parser";
 import { store } from "./services/store";
 import type { CharTabId, HeroModules, SysTabId, ViewId } from "./types";
 import { bindCharacterEvents, renderCharacter, type CharacterUiState } from "./ui/character";
@@ -58,10 +59,15 @@ function renderChrome(): void {
   if (led) {
     const hours = c.quando ? Math.floor((Date.now() - c.quando) / 36e5) : null;
     const ok = c.hasData && hours !== null && hours < 24;
+    const gggAccount = rec.profile.account
+      || extractAccountFromNinjaUrl(rec.profile.ninjaUrl)
+      || store.state.ggg.accountName
+      || tr(lang, "gggAccount");
     led.className = ok ? "sync-pill ok" : "sync-pill";
     const span = led.querySelector("span");
-    if (span) span.textContent = !c.hasData ? tr(lang, "noData") : (ok ? tr(lang, "syncOk") : tr(lang, "syncNeed"));
-    led.title = c.data ? `${tr(lang, "readAt")}: ${c.data}` : tr(lang, "noData");
+    if (span) span.textContent = gggAccount;
+    const syncLabel = !c.hasData ? tr(lang, "noData") : (ok ? tr(lang, "syncOk") : tr(lang, "syncNeed"));
+    led.title = c.data ? `${gggAccount} · ${syncLabel} (${tr(lang, "readAt")}: ${c.data})` : `${gggAccount} · ${syncLabel}`;
   }
 
   const menu = byId("menu-pop");

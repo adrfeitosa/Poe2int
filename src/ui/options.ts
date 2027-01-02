@@ -6,6 +6,7 @@ import { googleSync } from "../services/google";
 import {
   analyzePoBXml,
   decompressPoB,
+  extractAccountFromNinjaUrl,
   extractLeagueFromUrl,
   extractNameFromNinjaUrl,
   matchNinjaRewards
@@ -308,6 +309,8 @@ async function readPoBCode(raw: string, ctx: OptionsContext): Promise<void> {
     store.change(r => {
       r.char = parsed;
       const fromUrl = extractNameFromNinjaUrl(r.profile.ninjaUrl);
+      const accFromUrl = extractAccountFromNinjaUrl(r.profile.ninjaUrl);
+      if (accFromUrl && !r.profile.account) r.profile.account = accFromUrl;
       if (!r.profile.name || r.profile.name === "Novo Exilado") {
         r.profile.name = fromUrl || (parsed.classe ? `${parsed.classe} Nv.${parsed.nivel}` : "Exilado");
       }
@@ -391,7 +394,9 @@ export function bindOptionsEvents(ctx: OptionsContext): void {
         if (url) {
           rec.profile.league = extractLeagueFromUrl(url);
           const nm = extractNameFromNinjaUrl(url);
+          const acc = extractAccountFromNinjaUrl(url);
           if (nm) rec.profile.name = nm;
+          if (acc) rec.profile.account = acc;
         }
       });
       toast("Link do poe.ninja salvo!", "ok");

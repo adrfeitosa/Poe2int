@@ -1,4 +1,5 @@
 import { ACT_META, computeCampaignSummary } from "../data/campaign";
+import { formatClassLabel, resolveClassMeta } from "../data/classes";
 import { tr } from "../data/i18n";
 import { uiIc } from "../data/icons";
 import { DEFAULT_LEAGUE } from "../data/slots";
@@ -24,6 +25,8 @@ export function renderCharacter(ui: CharacterUiState): void {
   const eff = (v: number | null) => (v !== null ? v + pen : null);
   const itArr = Object.values(c.itens);
   const profiles = store.state.profiles;
+  const classMeta = resolveClassMeta(c.classe, c.baseClasse);
+  const classLabel = formatClassLabel(classMeta, lang);
 
   const head = `
     <div class="subpage-head">
@@ -48,10 +51,13 @@ export function renderCharacter(ui: CharacterUiState): void {
     host.innerHTML = `${head}
       <section>
         <div class="char-banner">
-          <div class="hero-crest">${uiIc(c.hasData ? "shield" : "user")}</div>
+          <div class="hero-crest ${c.hasData ? "active" : ""}">
+            ${uiIc(c.hasData ? classMeta.iconKey : "user")}
+            ${c.hasData && c.nivel !== null ? `<span class="hero-lvl-pill">${tr(lang, "levelShort")}${esc(c.nivel)}</span>` : ""}
+          </div>
           <div class="char-banner-info">
             <b>${esc(prof.name)}</b>
-            <small>${esc(c.classe || tr(lang, "noClass"))} · Nv.${esc(c.nivel ?? "–")} · ${esc(prof.league || DEFAULT_LEAGUE)}</small>
+            <small>${esc(classLabel || tr(lang, "noClass"))} · ${esc(prof.league || DEFAULT_LEAGUE)}</small>
           </div>
           <button type="button" class="btn-xs" data-new-prof>+ Novo</button>
         </div>
